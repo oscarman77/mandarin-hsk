@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mandarin HSK
 
-## Getting Started
+A local-first Mandarin learning app built around the new HSK 3.0 standard (levels 1–9).
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** (App Router) + React 19 + TypeScript
+- **Tailwind CSS v4**
+- **Dexie** (IndexedDB) for progress and review history
+- **ts-fsrs** for spaced repetition (FSRS)
+- **pitchfinder** for on-device tone analysis (F0 contours)
+- Pre-generated model audio served as static files
+
+No backend, no database, no accounts. Deploys as a static/SSR app on Vercel or
+Cloudflare Pages.
+
+## Decisions
+
+- **Local-first.** Progress lives on the device in IndexedDB. Backup is JSON
+  export/import; accounts and sync can be added later without changing the
+  review-log format.
+- **No Flask or FastAPI.** Nothing in the MVP needs a server. If pronunciation
+  scoring via a cloud API is added later, a single Next.js route handler is
+  enough to keep the key server-side.
+- **Tone feedback is measured, not transcribed.** Cloud ASR is biased toward the
+  expected word and hides learner errors. Instead, track F0 per syllable, convert
+  to semitones above the learner's calibrated baseline, and compare to the tone
+  1–4 + neutral contours. Feedback is rule-based and specific
+  ("Tone 3 should dip low, then rise").
+- **Content order.** Seed HSK 3.0 levels 1–4 first (well-resourced); 7–9 is a
+  single band with thinner example sentences and audio.
+- **Scope.** Pronunciation scoring is online-only and optional; flashcards, SRS
+  and review work offline.
+
+## Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev    # development server
+npm run build  # production build
+npm start      # serve the production build
+npm run lint   # eslint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Node 20+ is required. On this machine Node is managed by `fnm`; run commands with
+`fnm exec --using default -- npm ...` if `node` is not on `PATH`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Layout
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/app/      routes and layout
+src/lib/      SRS, IndexedDB and tone-analysis modules (to add)
+content/      HSK vocabulary JSON and audio (to add)
+```
 
-## Learn More
+## Status
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Scaffolded. No features implemented yet. Next up: the tone-analysis spike
+(10 correct + 10 wrong recordings per tone) before building lesson UI.
