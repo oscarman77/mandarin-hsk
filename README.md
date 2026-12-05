@@ -54,5 +54,15 @@ content/      HSK vocabulary JSON and audio (to add)
 
 ## Status
 
-Scaffolded. No features implemented yet. Next up: the tone-analysis spike
-(10 correct + 10 wrong recordings per tone) before building lesson UI.
+The tone lab at `/tone` is a working spike:
+
+- record one syllable (or run the built-in synthetic sample without a mic)
+- F0 tracked with YIN, trimmed to the longest voiced run, converted to semitones
+- contour compared with the tone 1–4 template, with rule-based verbal feedback
+
+`npm run check:tone` prints a shape score matrix and pushes synthetic audio through
+the full YIN → contour → assessment chain. It is the quick regression check for the
+classifier; extend it with real recordings as they are collected.
+
+Not built yet: lessons, HSK vocabulary data, the Dexie review store and FSRS
+scheduling.
