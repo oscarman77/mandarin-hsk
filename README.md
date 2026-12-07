@@ -61,9 +61,10 @@ Google Fonts at runtime and falls back to Songti/SimSun when offline.
 
 `public/data/hsk.json` is generated, not hand-edited. `npm run build:content`:
 
-1. reads the raw word lists and sentence dataset from `.cache/` (or downloads them from
-   pinned commits),
-2. keeps the first form of each entry, trims meanings to three, and normalises the schema,
+1. reads the raw word lists, official HSK pinyin table and sentence dataset from `.cache/`
+   (or downloads them from pinned commits),
+2. selects the CC-CEDICT form whose reading matches the official HSK pinyin, trims meanings
+   to three, and normalises the schema,
 3. aligns each sentence's tokens to character offsets, then links every word to up to two
    sentences that use it as a real token (or reduplication, e.g. 爸 → 爸爸),
 4. validates counts, ids, duplicates and example coverage, and writes the bundle.
@@ -72,6 +73,11 @@ Source: [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/compl
 at commit `7ac65bf`, which is MIT licensed and derives definitions from CC-CEDICT. The
 digitised list has 506 level-1 and 750 level-2 entries; community counts can differ by a
 handful of entries from the official PDF. See [NOTICE.md](./NOTICE.md).
+
+Readings and part of speech come from the HSK website data in
+[ivankra/hsk30](https://github.com/ivankra/hsk30) at commit `4ff9e39`. Matching that
+pinyin is what selects 比 `bǐ` "to compare" over 比 `Bǐ` "Belgium". 98.5% of words match an
+official row; the rest fall back to a lowercase, non-variant CC-CEDICT reading.
 
 Example sentences come from
 [no7z/hsk-sentences-audio](https://github.com/no7z/hsk-sentences-audio) at commit

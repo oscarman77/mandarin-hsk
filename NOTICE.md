@@ -26,8 +26,17 @@ Example sentences, their pinyin and English translations come from
   `public/data/hsk.json` is distributed under **CC BY-SA 4.0**. The application
   code is separate from that data licence.
 
-Regenerate with `npm run build:content`. Source files are cached in `.cache/`
-(gitignored); delete the relevant folder to re-download.
+## Official HSK pinyin and part of speech
+
+CC-CEDICT often lists a surname or abbreviation before the everyday reading
+(`比` = `Bǐ` "Belgium" before `bǐ` "to compare"). To avoid teaching the wrong
+sense, the pipeline matches each entry against the pinyin and part of speech from
+the HSK website data compiled in
+[ivankra/hsk30](https://github.com/ivankra/hsk30) at commit
+`4ff9e3915ce87baaecd7ebe263085573a4ea3192` (MIT).
+
+Regenerate with `npm run build:content`; source files are cached in `.cache/`
+(gitignored).
 
 ## Pitch detection
 

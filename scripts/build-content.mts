@@ -14,8 +14,14 @@ const SENTENCE_COMMIT = "593509c64a8a052f9f30538ca4c4f5b3a2cef281";
 const SENTENCE_LICENSE = "CC-BY-SA-4.0";
 const SENTENCE_URL = `https://raw.githubusercontent.com/${SENTENCE_REPO}/${SENTENCE_COMMIT}/dist/sentences.json`;
 
+const OFFICIAL_REPO = "ivankra/hsk30";
+const OFFICIAL_COMMIT = "4ff9e3915ce87baaecd7ebe263085573a4ea3192";
+const OFFICIAL_LICENSE = "MIT";
+const OFFICIAL_URL = `https://raw.githubusercontent.com/${OFFICIAL_REPO}/${OFFICIAL_COMMIT}/hsk30.csv`;
+
 const CACHE_DIR = path.join(process.cwd(), ".cache", "hsk");
 const SENTENCE_CACHE = path.join(process.cwd(), ".cache", "hsk-sentences", "sentences.json");
+const OFFICIAL_CACHE = path.join(CACHE_DIR, "hsk30-official.csv");
 const OUTPUT = path.join(process.cwd(), "public", "data", "hsk.json");
 
 const LEVELS = [1, 2] as const;
@@ -51,6 +57,21 @@ interface AlignedToken {
   end: number;
 }
 
+/** A row from the HSK website's official list, with pinyin and part of speech. */
+interface OfficialRow {
+  id: string;
+  level: number;
+  simplified: string;
+  pinyin: string;
+  numeric: string;
+  pos: string[];
+}
+
+interface FormSelection {
+  form: SourceForm;
+  official: OfficialRow | null;
+}
+
 async function loadLevel(level: number): Promise<SourceEntry[]> {
   const file = path.join(CACHE_DIR, `new-${level}.json`);
 
@@ -84,14 +105,165 @@ async function loadSentences(): Promise<SourceSentence[]> {
   return Array.isArray(parsed) ? parsed : parsed.sentences;
 }
 
-function toWord(entry: SourceEntry, level: number, index: number): VocabWord | null {
-  const form = entry.forms?.[0];
-  const pinyin = form?.transcriptions?.pinyin?.trim();
-  const meanings = (form?.meanings ?? []).map((meaning) => meaning.trim()).filter(Boolean);
+/** Minimal RFC 4180 parser; the HSK CSV quotes fields containing commas. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+
+    if (quoted) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += char;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n") {
+      row.push(field);
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+      field = "";
+    } else if (char !== "\r") {
+      field += char;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+/**
+ * The official HSK list carries one reading per row. CC-CEDICT often lists a
+ * surname or an abbreviation first (比 = Bǐ "Belgium"), so match the official
+ * numeric pinyin to pick the form the standard actually teaches.
+ */
+async function loadOfficialRows(): Promise<OfficialRow[]> {
+  if (!existsSync(OFFICIAL_CACHE)) {
+    console.log("downloading official HSK pinyin…");
+    const response = await fetch(OFFICIAL_URL);
+    if (!response.ok) {
+      throw new Error(`Official list download failed: ${response.status} ${response.statusText}`);
+    }
+    await writeFile(OFFICIAL_CACHE, await response.text(), "utf8");
+  }
+
+  const table = parseCsv(await readFile(OFFICIAL_CACHE, "utf8"));
+  if (table.length === 0) return [];
+
+  const header = table[0];
+  const column = (name: string) => header.indexOf(name);
+  const idAt = column("ID");
+  const pinyinAt = column("Pinyin");
+  const posAt = column("POS");
+  const levelAt = column("Level");
+  const cedictAt = column("CEDICT");
+
+  const rows: OfficialRow[] = [];
+
+  for (const cells of table.slice(1)) {
+    const level = Number(cells[levelAt]);
+    if (level !== 1 && level !== 2) continue;
+
+    const cedict = (cells[cedictAt] ?? "").split("/")[0];
+    const match = cedict.match(/\|([^[]+)\[([^\]]+)\]/);
+    if (!match) continue;
+
+    const simplified = match[1].trim();
+    const numeric = match[2].trim();
+    if (!simplified || !numeric) continue;
+
+    const id = cells[idAt]?.trim();
+    const pinyin = cells[pinyinAt]?.trim() ?? "";
+    const pos = (cells[posAt] ?? "")
+      .split("/")
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    rows.push({ id, level, simplified, pinyin, numeric, pos });
+  }
+
+  return rows;
+}
+
+function isVariantForm(form: SourceForm): boolean {
+  const meanings = (form.meanings ?? []).filter(Boolean);
+  if (meanings.length === 0) return true;
+
+  return meanings.every((meaning) =>
+    /variant of|abbr\. for|surname|archaic|old variant|euphemistic|used in/i.test(meaning),
+  );
+}
+
+function chooseForm(entry: SourceEntry, officialRows: OfficialRow[]): FormSelection | null {
+  const forms = (entry.forms ?? []).filter(
+    (form) => form.transcriptions?.pinyin && (form.meanings?.length ?? 0) > 0,
+  );
+  if (forms.length === 0) return null;
+
+  for (const official of officialRows) {
+    const matches = forms.filter(
+      (form) => (form.transcriptions?.numeric ?? "").trim() === official.numeric,
+    );
+    if (matches.length === 0) continue;
+
+    const clean = matches.filter((form) => !isVariantForm(form));
+    const pool = clean.length > 0 ? clean : matches;
+    const form = [...pool].sort(
+      (a, b) => (b.meanings?.length ?? 0) - (a.meanings?.length ?? 0),
+    )[0];
+
+    return { form, official };
+  }
+
+  // No official row (rare): prefer a common lowercase reading over a surname,
+  // then a form with real definitions over a "variant of" stub.
+  const lower = forms.filter((form) => /^[a-z]/.test(form.transcriptions?.pinyin ?? ""));
+  const pool = lower.length > 0 ? lower : forms;
+  const clean = pool.filter((form) => !isVariantForm(form));
+  const candidates = clean.length > 0 ? clean : pool;
+  const form = [...candidates].sort(
+    (a, b) => (b.meanings?.length ?? 0) - (a.meanings?.length ?? 0),
+  )[0];
+
+  return { form, official: null };
+}
+
+function toWord(
+  entry: SourceEntry,
+  level: number,
+  index: number,
+  officialRows: OfficialRow[],
+): VocabWord | null {
+  const selection = chooseForm(entry, officialRows);
+  if (!selection) return null;
+
+  const { form, official } = selection;
+  const pinyin = form.transcriptions?.pinyin?.trim();
+  const meanings = (form.meanings ?? []).map((meaning) => meaning.trim()).filter(Boolean);
 
   if (!entry.simplified || !pinyin || meanings.length === 0) return null;
 
-  const traditional = form?.traditional?.trim();
+  const traditional = form.traditional?.trim();
 
   return {
     id: `hsk${level}-${String(index + 1).padStart(4, "0")}`,
@@ -99,10 +271,10 @@ function toWord(entry: SourceEntry, level: number, index: number): VocabWord | n
     simplified: entry.simplified,
     traditional: traditional && traditional !== entry.simplified ? traditional : null,
     pinyin,
-    numeric: form?.transcriptions?.numeric?.trim() ?? "",
+    numeric: form.transcriptions?.numeric?.trim() ?? "",
     meanings: meanings.slice(0, 3),
-    pos: entry.pos ?? [],
-    classifiers: form?.classifiers ?? [],
+    pos: official && official.pos.length > 0 ? official.pos : (entry.pos ?? []),
+    classifiers: form.classifiers ?? [],
     frequency: entry.frequency ?? null,
     examples: [],
   };
@@ -169,17 +341,41 @@ async function main() {
   const seen = new Set<string>();
   let skipped = 0;
   let duplicates = 0;
+  let officialMatched = 0;
+
+  const officialRows = await loadOfficialRows();
+  const officialByLevel = new Map<string, OfficialRow[]>();
+  const officialByWord = new Map<string, OfficialRow[]>();
+  const pushRow = (map: Map<string, OfficialRow[]>, key: string, row: OfficialRow) => {
+    const list = map.get(key);
+    if (list) list.push(row);
+    else map.set(key, [row]);
+  };
+
+  for (const row of officialRows) {
+    pushRow(officialByLevel, `${row.level}|${row.simplified}`, row);
+    pushRow(officialByWord, row.simplified, row);
+  }
+  for (const list of [...officialByLevel.values(), ...officialByWord.values()]) {
+    list.sort((a, b) => a.id.localeCompare(b.id));
+  }
 
   for (const level of LEVELS) {
     const entries = await loadLevel(level);
     let kept = 0;
 
     entries.forEach((entry, index) => {
-      const word = toWord(entry, level, index);
+      const officialForWord =
+        officialByLevel.get(`${level}|${entry.simplified}`) ??
+        officialByWord.get(entry.simplified ?? "") ??
+        [];
+
+      const word = toWord(entry, level, index, officialForWord);
       if (!word) {
         skipped += 1;
         return;
       }
+      if (officialForWord.length > 0) officialMatched += 1;
 
       const key = `${word.simplified}|${word.numeric}`;
       if (seen.has(key)) {
@@ -197,6 +393,10 @@ async function main() {
   }
 
   counts.total = words.length;
+
+  console.log(
+    `official pinyin matched: ${officialMatched}/${words.length} (${((officialMatched / words.length) * 100).toFixed(1)}%)`,
+  );
 
   if (counts["1"] < 400 || counts["2"] < 400) {
     throw new Error(`Unexpected word counts: ${JSON.stringify(counts)}`);
@@ -271,6 +471,12 @@ async function main() {
       commit: SENTENCE_COMMIT,
       license: SENTENCE_LICENSE,
       url: `https://github.com/${SENTENCE_REPO}`,
+    },
+    officialSource: {
+      repo: OFFICIAL_REPO,
+      commit: OFFICIAL_COMMIT,
+      license: OFFICIAL_LICENSE,
+      url: `https://github.com/${OFFICIAL_REPO}`,
     },
     counts,
     words,

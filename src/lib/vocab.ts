@@ -49,6 +49,12 @@ export interface VocabFile {
     license: string;
     url: string;
   };
+  officialSource: {
+    repo: string;
+    commit: string;
+    license: string;
+    url: string;
+  };
   counts: Record<string, number>;
   words: VocabWord[];
   sentences: Record<string, ExampleSentence>;

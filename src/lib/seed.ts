@@ -3,7 +3,7 @@ import { getScheduler } from "./srs";
 import type { VocabFile, WordExample } from "./vocab";
 
 /** Bump when the vocabulary file or its example source changes. */
-export const SEED_VERSION = "hsk30-l1l2+ex@593509c";
+export const SEED_VERSION = "hsk30-l1l2+ex@593509c+official@4ff9e39";
 
 export interface SeedResult {
   total: number;
