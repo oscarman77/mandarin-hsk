@@ -338,7 +338,10 @@ function alignTokens(sentence: SourceSentence): AlignedToken[] {
  * (e.g. 不 + 客气), or a reduplicated token (爸 → 爸爸). Substring matching is
  * deliberately not used: it produces false hits like 子 inside 桌子.
  */
-function findSpan(tokens: AlignedToken[], word: string): { start: number; end: number } | null {
+function findSpan(
+  tokens: AlignedToken[],
+  word: string,
+): { start: number; end: number } | null {
   for (let index = 0; index < tokens.length; index++) {
     if (tokens[index].word === word + word) {
       return { start: tokens[index].start, end: tokens[index].end };
@@ -354,6 +357,30 @@ function findSpan(tokens: AlignedToken[], word: string): { start: number; end: n
 
   return null;
 }
+
+/**
+ * Hand-picked examples for words the token matcher cannot reach without
+ * crossing a token boundary or teaching a different sense. The span is the
+ * first occurrence of the word and is validated while building.
+ */
+const EXAMPLE_OVERRIDES: Record<string, string[]> = {
+  差: ["hsk1-0281", "hsk2-0348"],
+  家人: ["hsk1-0028"],
+  想到: ["hsk2-0398"],
+  坐下: ["hsk1-0073"],
+  国: ["hsk1-0234"],
+  后: ["hsk1-0052"],
+  回: ["hsk1-0052"],
+  起: ["hsk1-0081"],
+  外: ["hsk1-0102"],
+  右: ["hsk1-0198"],
+  正: ["hsk1-0060"],
+  左: ["hsk1-0198"],
+  头: ["hsk2-0104"],
+  子: ["hsk1-0098"],
+  中: ["hsk1-0108"],
+  通: ["hsk2-0391"],
+};
 
 function toExample(sentence: SourceSentence): ExampleSentence {
   const traditional = sentence.traditional?.trim();
@@ -473,6 +500,18 @@ async function main() {
       seenText.add(candidate.sentence.chinese);
       picked.push(candidate);
       if (picked.length === 2) break;
+    }
+
+    if (picked.length === 0) {
+      for (const sentenceId of EXAMPLE_OVERRIDES[word.simplified] ?? []) {
+        const sentence = prepared.find((item) => item.sentence.id === sentenceId)?.sentence;
+        if (!sentence) throw new Error(`Override sentence ${sentenceId} not found`);
+        const start = sentence.chinese.indexOf(word.simplified);
+        if (start === -1) {
+          throw new Error(`Override sentence ${sentenceId} does not contain ${word.simplified}`);
+        }
+        picked.push({ start, end: start + word.simplified.length, sentence });
+      }
     }
 
     if (picked.length > 0) covered += 1;

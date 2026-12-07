@@ -82,8 +82,10 @@ official row; the rest fall back to a lowercase, non-variant CC-CEDICT reading.
 
 Example sentences come from
 [no7z/hsk-sentences-audio](https://github.com/no7z/hsk-sentences-audio) at commit
-`593509c` (CC BY-SA 4.0). 1,235 of 1,256 words (98.3%) have at least one; the remaining
-21 show no example rather than a misleading substring match.
+`593509c` (CC BY-SA 4.0). 1,251 of 1,256 words (99.6%) have at least one; the remaining
+five (分, 干, 上边, 有时, 有一些) show no example rather than a misleading substring match.
+A short curated override list covers words that only occur inside a token, such as
+差 in 差一点儿 and 子 in 桌子.
 
 ## Scripts
 
