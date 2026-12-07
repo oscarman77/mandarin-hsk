@@ -13,8 +13,21 @@ at commit `7ac65bf1a6387d35f1ade478906172a19311c7f9`.
   [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), which is
   licensed CC BY-SA 4.0.
 
-Regenerate with `npm run build:content`. The source files are cached in
-`.cache/hsk/` (gitignored); delete that folder to re-download.
+## Example sentences
+
+Example sentences, their pinyin and English translations come from
+[no7z/hsk-sentences-audio](https://github.com/no7z/hsk-sentences-audio) at commit
+`593509c64a8a052f9f30538ca4c4f5b3a2cef281`.
+
+- Dataset licence: **CC BY-SA 4.0**. Per-word glosses and pinyin contain
+  CC-CEDICT-derived content.
+- The audio files are not bundled; the app ships text only.
+- Because the vocabulary bundle now includes this material, the generated
+  `public/data/hsk.json` is distributed under **CC BY-SA 4.0**. The application
+  code is separate from that data licence.
+
+Regenerate with `npm run build:content`. Source files are cached in `.cache/`
+(gitignored); delete the relevant folder to re-download.
 
 ## Pitch detection
 

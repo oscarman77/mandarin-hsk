@@ -1,9 +1,9 @@
 import { getDb, type CardRow } from "./db";
 import { getScheduler } from "./srs";
-import type { VocabFile } from "./vocab";
+import type { VocabFile, WordExample } from "./vocab";
 
-/** Bump when the vocabulary file or its source changes. */
-export const SEED_VERSION = "hsk30-l1l2@7ac65bf";
+/** Bump when the vocabulary file or its example source changes. */
+export const SEED_VERSION = "hsk30-l1l2+ex@593509c";
 
 export interface SeedResult {
   total: number;
@@ -12,7 +12,7 @@ export interface SeedResult {
 
 /**
  * Load the bundled vocabulary into IndexedDB once. Existing cards keep their
- * FSRS state, so re-running after a content update only adds new words.
+ * FSRS state; only the text fields are refreshed when the content version moves.
  */
 let seedPromise: Promise<SeedResult> | null = null;
 
@@ -42,15 +42,21 @@ async function seedOnce(): Promise<SeedResult> {
   const data = (await response.json()) as VocabFile;
   const scheduler = await getScheduler();
   const now = new Date();
-  const existing = new Set(await db.cards.toCollection().primaryKeys());
+  const existingRows = await db.cards.toArray();
+  const existingById = new Map(existingRows.map((row) => [row.id, row]));
 
   const rows: CardRow[] = [];
-  for (const word of data.words) {
-    if (existing.has(word.id)) continue;
+  let added = 0;
 
-    const card = scheduler.newCard({ now, cardId: word.id });
-    rows.push({
-      id: word.id,
+  for (const word of data.words) {
+    const examples: WordExample[] = [];
+    for (const reference of word.examples) {
+      const sentence = data.sentences[reference.sentenceId];
+      if (!sentence) continue;
+      examples.push({ ...sentence, start: reference.start, end: reference.end });
+    }
+
+    const content = {
       level: word.level,
       simplified: word.simplified,
       traditional: word.traditional,
@@ -60,12 +66,27 @@ async function seedOnce(): Promise<SeedResult> {
       pos: word.pos,
       classifiers: word.classifiers,
       frequency: word.frequency,
+      examples,
+    };
+
+    const existing = existingById.get(word.id);
+    if (existing) {
+      // Preserve dueMs/state/reps/lapses/fsrs; refresh only the presentation fields.
+      rows.push({ ...existing, ...content });
+      continue;
+    }
+
+    const card = scheduler.newCard({ now, cardId: word.id });
+    rows.push({
+      id: word.id,
+      ...content,
       dueMs: card.dueAt.getTime(),
       state: card.state,
       reps: card.reps,
       lapses: card.lapses,
       fsrs: card,
     });
+    added += 1;
   }
 
   if (rows.length > 0) {
@@ -75,5 +96,5 @@ async function seedOnce(): Promise<SeedResult> {
   }
   await db.meta.put({ key: "seed", value: SEED_VERSION });
 
-  return { total: existingCount + rows.length, added: rows.length };
+  return { total: existingCount + added, added };
 }

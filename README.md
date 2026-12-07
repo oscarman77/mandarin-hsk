@@ -6,7 +6,8 @@ working pieces: an FSRS review session and an on-device tone lab.
 ## Features
 
 - **`/study`** — 1,256 HSK 3.0 level 1–2 words, scheduled with FSRS-6. Progress lives in
-  IndexedDB; rating buttons preview the next interval.
+  IndexedDB; rating buttons preview the next interval. Each card shows up to two graded
+  example sentences with pinyin and translation, with the target word highlighted.
 - **`/tone`** — record one syllable, see its pitch contour against the ideal tone, and get
   specific spoken-style feedback ("Tone 3 falls low in the middle before rising").
   A synthetic sample runs the whole analyser without a microphone.
@@ -43,14 +44,22 @@ Pages.
 
 `public/data/hsk.json` is generated, not hand-edited. `npm run build:content`:
 
-1. reads the raw lists from `.cache/hsk/` (or downloads them from a pinned commit),
+1. reads the raw word lists and sentence dataset from `.cache/` (or downloads them from
+   pinned commits),
 2. keeps the first form of each entry, trims meanings to three, and normalises the schema,
-3. validates counts, ids and duplicates, and writes the bundle.
+3. aligns each sentence's tokens to character offsets, then links every word to up to two
+   sentences that use it as a real token (or reduplication, e.g. 爸 → 爸爸),
+4. validates counts, ids, duplicates and example coverage, and writes the bundle.
 
 Source: [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary)
 at commit `7ac65bf`, which is MIT licensed and derives definitions from CC-CEDICT. The
 digitised list has 506 level-1 and 750 level-2 entries; community counts can differ by a
 handful of entries from the official PDF. See [NOTICE.md](./NOTICE.md).
+
+Example sentences come from
+[no7z/hsk-sentences-audio](https://github.com/no7z/hsk-sentences-audio) at commit
+`593509c` (CC BY-SA 4.0). 1,235 of 1,256 words (98.3%) have at least one; the remaining
+21 show no example rather than a misleading substring match.
 
 ## Scripts
 
@@ -79,8 +88,9 @@ scripts/          content pipeline and regression checks
 
 ## Status
 
-Working: seeding, review queue, FSRS scheduling, review log, tone assessment.
+Working: seeding, review queue, FSRS scheduling, review log, example sentences, tone
+assessment.
 
-Not built yet: JSON export/import of progress, example sentences, audio, browsing/search,
-linking a word to a tone drill, and lessons. The tone thresholds are tuned on synthetic
-signals and still need real recordings.
+Not built yet: JSON export/import of progress, sentence audio, browsing/search, linking a
+word to a tone drill, and lessons. The tone thresholds are tuned on synthetic signals and
+still need real recordings.

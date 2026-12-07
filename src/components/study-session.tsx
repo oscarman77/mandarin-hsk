@@ -245,6 +245,24 @@ export function StudySession() {
                   </div>
                 ) : null}
 
+                {current.examples.length > 0 ? (
+                  <div className="mx-auto mt-4 max-w-sm space-y-3 border-t border-zinc-100 pt-4 text-left dark:border-zinc-800">
+                    {current.examples.map((example) => (
+                      <figure key={example.id}>
+                        <p className="text-base leading-relaxed text-zinc-800 dark:text-zinc-200">
+                          {example.chinese.slice(0, example.start)}
+                          <mark className="rounded bg-indigo-100 px-0.5 font-medium text-indigo-950 dark:bg-indigo-500/25 dark:text-indigo-50">
+                            {example.chinese.slice(example.start, example.end)}
+                          </mark>
+                          {example.chinese.slice(example.end)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-500">{example.pinyin}</p>
+                        <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{example.english}</p>
+                      </figure>
+                    ))}
+                  </div>
+                ) : null}
+
                 <div className="mt-5 grid grid-cols-4 gap-2">
                   {RATINGS.map((rating) => (
                     <button

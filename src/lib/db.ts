@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from "dexie";
 
 import type { SchedulerCard } from "./srs";
+import type { WordExample } from "./vocab";
 
 /** A vocabulary word plus its FSRS state. `id` is the word id from the content file. */
 export interface CardRow {
@@ -14,6 +15,7 @@ export interface CardRow {
   pos: string[];
   classifiers: string[];
   frequency: number | null;
+  examples: WordExample[];
   /** Duplicated from `fsrs.dueAt` so Dexie can index it. */
   dueMs: number;
   state: number;
