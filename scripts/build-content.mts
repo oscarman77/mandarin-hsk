@@ -214,6 +214,36 @@ function isVariantForm(form: SourceForm): boolean {
   );
 }
 
+/**
+ * CC-CEDICT often puts the historical or literary sense first and the HSK
+ * function-word sense later (别: "to leave" before "don't"). When the official
+ * part of speech is adverbial, surface the adverbial gloss first.
+ */
+const ADVERB_MEANING_HINT =
+  /\b(do not|don't|must not|not|very|only|also|then|again|still|already|too|just|at once|right away|more|most|perhaps|maybe|certainly|of course)\b/i;
+
+/** If the first gloss already reads like an adverb, leave the order alone. */
+const ADVERB_GLOSS =
+  /\b(all|both|also|too|still|again|only|very|most|more|just|then|already|once|immediately|together|perhaps|maybe|certainly|of course)\b/i;
+
+function prioritiseMeanings(meanings: string[], pos: string[]): string[] {
+  if (meanings.length <= 1) return meanings;
+
+  const isAdverb = pos.some((part) => /^(adv|d)$/i.test(part));
+  if (!isAdverb) return meanings;
+  if (ADVERB_GLOSS.test(meanings[0])) return meanings;
+
+  const index = meanings.findIndex((meaning) => ADVERB_MEANING_HINT.test(meaning));
+  if (index <= 0) return meanings;
+
+  return [meanings[index], ...meanings.slice(0, index), ...meanings.slice(index + 1)];
+}
+
+/** CC-CEDICT's punctuation is not always learner-friendly. */
+const GLOSS_OVERRIDES: Record<string, string> = {
+  "don't ...!": "don't (before a verb)",
+};
+
 function chooseForm(entry: SourceEntry, officialRows: OfficialRow[]): FormSelection | null {
   const forms = (entry.forms ?? []).filter(
     (form) => form.transcriptions?.pinyin && (form.meanings?.length ?? 0) > 0,
@@ -264,6 +294,8 @@ function toWord(
   if (!entry.simplified || !pinyin || meanings.length === 0) return null;
 
   const traditional = form.traditional?.trim();
+  const pos = official && official.pos.length > 0 ? official.pos : (entry.pos ?? []);
+  const orderedMeanings = prioritiseMeanings(meanings, pos);
 
   return {
     id: `hsk${level}-${String(index + 1).padStart(4, "0")}`,
@@ -272,8 +304,10 @@ function toWord(
     traditional: traditional && traditional !== entry.simplified ? traditional : null,
     pinyin,
     numeric: form.transcriptions?.numeric?.trim() ?? "",
-    meanings: meanings.slice(0, 3),
-    pos: official && official.pos.length > 0 ? official.pos : (entry.pos ?? []),
+    meanings: orderedMeanings
+      .map((meaning) => GLOSS_OVERRIDES[meaning] ?? meaning)
+      .slice(0, 3),
+    pos,
     classifiers: form.classifiers ?? [],
     frequency: entry.frequency ?? null,
     examples: [],

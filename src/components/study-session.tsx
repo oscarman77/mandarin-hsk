@@ -38,6 +38,47 @@ const RATINGS: { grade: Grade; label: string; tone: string }[] = [
   },
 ];
 
+const POS_LABELS: Record<string, string> = {
+  adv: "adverb",
+  d: "adverb",
+  ad: "adverb",
+  v: "verb",
+  vn: "verb",
+  vd: "verb",
+  n: "noun",
+  ng: "noun",
+  nr: "name",
+  ns: "place",
+  nz: "proper noun",
+  adj: "adjective",
+  a: "adjective",
+  an: "adjective",
+  prep: "preposition",
+  p: "preposition",
+  conj: "conjunction",
+  c: "conjunction",
+  pron: "pronoun",
+  r: "pronoun",
+  num: "number",
+  m: "measure word",
+  q: "measure word",
+  aux: "particle",
+  ptc: "particle",
+  u: "particle",
+  y: "particle",
+  int: "interjection",
+  e: "interjection",
+  t: "time word",
+  s: "place word",
+  f: "direction word",
+  i: "idiom",
+  l: "expression",
+};
+
+function posLabel(code: string): string {
+  return POS_LABELS[code.toLowerCase()] ?? code;
+}
+
 type Mode = "due" | "ahead" | "done";
 
 export function StudySession() {
@@ -213,6 +254,15 @@ export function StudySession() {
                   繁体 {current.traditional}
                 </div>
               ) : null}
+              {current.pos.length > 0 ? (
+                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  {[...new Set(current.pos.map(posLabel))].map((label) => (
+                    <span key={label} className="chip">
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
             </div>
 
             {!revealed ? (
@@ -225,19 +275,23 @@ export function StudySession() {
               </button>
             ) : (
               <div className="mt-5">
-                <ul className="space-y-1 text-center text-[15px] leading-relaxed text-ink">
-                  {current.meanings.map((meaning) => (
-                    <li key={meaning}>{meaning}</li>
+                <ul className="space-y-1.5 text-center">
+                  {current.meanings.map((meaning, index) => (
+                    <li
+                      key={meaning}
+                      className={
+                        index === 0
+                          ? "text-[17px] font-medium leading-snug text-ink"
+                          : "text-sm leading-snug text-ink-soft"
+                      }
+                    >
+                      {meaning}
+                    </li>
                   ))}
                 </ul>
 
-                {current.pos.length > 0 || current.classifiers.length > 0 ? (
+                {current.classifiers.length > 0 ? (
                   <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                    {current.pos.map((pos) => (
-                      <span key={pos} className="chip">
-                        {pos}
-                      </span>
-                    ))}
                     {current.classifiers.map((classifier) => (
                       <span key={classifier} className="chip">
                         量 {classifier}

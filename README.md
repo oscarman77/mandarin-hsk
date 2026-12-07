@@ -6,8 +6,9 @@ working pieces: an FSRS review session and an on-device tone lab.
 ## Features
 
 - **`/study`** — 1,256 HSK 3.0 level 1–2 words, scheduled with FSRS-6. Progress lives in
-  IndexedDB; rating buttons preview the next interval. Each card shows up to two graded
-  example sentences with pinyin and translation, with the target word highlighted.
+  IndexedDB; rating buttons preview the next interval. Part of speech appears in plain words
+  before the meaning, and the HSK-relevant sense is listed first. Each card shows up to two
+  graded example sentences with pinyin and translation, with the target word highlighted.
 - **`/tone`** — record one syllable, see its pitch contour against the ideal tone, and get
   specific spoken-style feedback ("Tone 3 falls low in the middle before rising").
   A synthetic sample runs the whole analyser without a microphone.
