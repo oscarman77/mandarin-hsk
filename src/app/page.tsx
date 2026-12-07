@@ -2,35 +2,51 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-8 px-6 py-16">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-indigo-500">HSK 3.0</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight">Mandarin HSK</h1>
-        <p className="mt-3 text-lg text-zinc-600 dark:text-zinc-400">
-          Local-first vocabulary and tone practice. 1,256 words from levels 1–2, scheduled with
-          FSRS, and progress that stays on this device.
-        </p>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-16 sm:py-24">
+      <div className="flex items-center gap-3">
+        <span className="seal" aria-hidden="true">
+          汉
+        </span>
+        <div>
+          <p className="eyebrow">汉语 · HSK 3.0</p>
+          <p className="mt-1 text-xs tracking-wide text-muted">Levels 1–2 · 1,256 words</p>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <h1 className="mt-10 font-display text-6xl leading-[0.95] tracking-tight text-ink sm:text-7xl">
+        Mandarin HSK
+      </h1>
+      <p className="mt-5 font-cjk text-2xl text-ink-soft">学中文，从一字一句开始</p>
+      <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-soft">
+        Vocabulary, spaced repetition and tone practice in one quiet place. Your progress
+        stays on this device.
+      </p>
+
+      <div className="mt-9 flex flex-col gap-3 sm:flex-row">
         <Link
           href="/study"
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
+          className="group inline-flex items-center justify-center gap-2 rounded-full bg-ink px-6 py-3 text-sm font-medium text-paper transition-colors hover:bg-[#3a2f23]"
         >
           Start studying
-          <span aria-hidden="true">→</span>
+          <span className="text-gold-soft transition-transform group-hover:translate-x-0.5">
+            →
+          </span>
         </Link>
         <Link
           href="/tone"
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-zinc-300 px-5 py-3 text-sm font-medium transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white/45 px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-white/70"
         >
-          Open the tone lab
-          <span aria-hidden="true">→</span>
+          Tone lab
         </Link>
       </div>
 
-      <p className="text-sm text-zinc-500">
-        No account, no uploads. Export and sync arrive with accounts later.
+      <div className="mt-16 flex items-center gap-4">
+        <div className="h-px flex-1 bg-line" />
+        <p className="font-cjk text-sm text-muted">千里之行，始于足下</p>
+        <div className="h-px flex-1 bg-line" />
+      </div>
+      <p className="mt-2 text-center text-[11px] tracking-wide text-muted">
+        A journey of a thousand miles begins with a single step.
       </p>
     </main>
   );

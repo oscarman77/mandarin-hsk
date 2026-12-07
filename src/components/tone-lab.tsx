@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   analyseContour,
@@ -94,7 +94,9 @@ export function ToneLab() {
         const contour = framesToContour(frames);
 
         if (!contour) {
-          setError("I could not hear a steady pitch. Hold the syllable for about half a second and try again.");
+          setError(
+            "I could not hear a steady pitch. Hold the syllable for about half a second and try again.",
+          );
           setPhase("idle");
           return;
         }
@@ -212,25 +214,25 @@ export function ToneLab() {
           : `Record ${active.pinyin}`;
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-10 sm:py-14">
+    <main className="mx-auto w-full max-w-xl flex-1 px-5 py-10 sm:py-14">
       <div className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
+        <Link href="/" className="text-sm text-ink-soft transition-colors hover:text-cinnabar">
           ← Mandarin HSK
         </Link>
-        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-          spike
-        </span>
+        <span className="eyebrow text-[10px]">tone lab</span>
       </div>
 
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">Tone lab</h1>
-      <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-        Say one syllable, see your pitch, and get feedback on the tone. Audio never leaves this device.
-      </p>
+      <div className="mt-8 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl leading-none tracking-tight text-ink">Tone lab</h1>
+          <p className="mt-2 font-cjk text-sm text-muted">四声练习</p>
+        </div>
+        <p className="max-w-[13rem] text-right text-xs leading-relaxed text-ink-soft">
+          Record one syllable. Audio never leaves this device.
+        </p>
+      </div>
 
-      <div className="mt-8 grid grid-cols-4 gap-2" role="group" aria-label="Target tone">
+      <div className="mt-6 grid grid-cols-4 gap-2" role="group" aria-label="Target tone">
         {TONES.map((item) => {
           const selected = item.tone === target;
           return (
@@ -242,25 +244,30 @@ export function ToneLab() {
               aria-pressed={selected}
               className={`rounded-xl border px-2 py-3 text-center transition-colors disabled:opacity-60 ${
                 selected
-                  ? "border-indigo-500 bg-indigo-50 text-indigo-950 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-100"
-                  : "border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+                  ? "border-cinnabar bg-cinnabar/8 text-ink"
+                  : "panel hover:border-gold-soft"
               }`}
             >
-              <span className="block text-2xl leading-none">{item.char}</span>
-              <span className="mt-2 block text-sm font-medium">{item.pinyin}</span>
-              <span className="mt-0.5 block text-[11px] opacity-60">tone {item.tone}</span>
+              <span className="block font-cjk text-2xl leading-none">{item.char}</span>
+              <span className="mt-2 block font-display text-sm text-gold">{item.pinyin}</span>
+              <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-muted">
+                tone {item.tone}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
+      <div className="panel mt-4 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="text-4xl font-semibold tracking-tight">{active.pinyin}</div>
-            <div className="mt-1 text-sm text-zinc-500">{active.hint}</div>
+            <div className="font-display text-4xl leading-none text-ink">{active.pinyin}</div>
+            <div className="mt-2 text-sm text-ink-soft">{active.hint}</div>
           </div>
-          <div className="text-5xl leading-none text-zinc-300 dark:text-zinc-700" aria-hidden="true">
+          <div
+            className="font-cjk text-5xl leading-none text-ink/10"
+            aria-hidden="true"
+          >
             {active.char}
           </div>
         </div>
@@ -269,10 +276,10 @@ export function ToneLab() {
           type="button"
           onClick={phase === "recording" ? stopRecording : startRecording}
           disabled={phase === "analysing"}
-          className={`mt-5 w-full rounded-xl px-4 py-3 text-sm font-medium text-white transition-colors disabled:cursor-wait ${
+          className={`mt-5 w-full rounded-full px-4 py-3 text-sm font-medium text-paper transition-colors disabled:cursor-wait ${
             phase === "recording"
-              ? "bg-rose-600 hover:bg-rose-500"
-              : "bg-indigo-600 hover:bg-indigo-500"
+              ? "bg-[#8b3327] hover:bg-cinnabar"
+              : "bg-cinnabar hover:bg-[#8b3327]"
           }`}
         >
           {recordLabel}
@@ -282,14 +289,14 @@ export function ToneLab() {
           type="button"
           onClick={runSyntheticSample}
           disabled={busy}
-          className="mt-2 w-full rounded-xl px-4 py-2 text-xs text-zinc-500 transition-colors hover:text-zinc-900 disabled:opacity-50 dark:hover:text-zinc-100"
+          className="mt-2 w-full rounded-full px-4 py-2 text-xs text-muted transition-colors hover:text-cinnabar disabled:opacity-50"
         >
           No mic? Run a synthetic sample through the analyser
         </button>
       </div>
 
       {error ? (
-        <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+        <p className="panel mt-4 border-cinnabar/30 px-4 py-3 text-sm text-[#8f3528]">
           {error}
         </p>
       ) : null}
@@ -304,33 +311,30 @@ export function ToneLab() {
 function ResultPanel({ result }: { result: ToneAssessment }) {
   const gradeStyles =
     result.grade === "good"
-      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+      ? "bg-jade/12 text-jade"
       : result.grade === "close"
-        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+        ? "bg-gold/12 text-[#84601f]"
         : result.grade === "off"
-          ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
-          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300";
-
-  const toneColor =
-    result.grade === "good"
-      ? "text-emerald-600 dark:text-emerald-400"
-      : result.grade === "close"
-        ? "text-amber-600 dark:text-amber-400"
-        : "text-rose-600 dark:text-rose-400";
+          ? "bg-cinnabar/12 text-[#8f3528]"
+          : "bg-ink/5 text-muted";
 
   return (
-    <section className="mt-6 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="panel mt-6 p-5 sm:p-6">
       <div className="flex items-center gap-4">
-        <div className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full ${gradeStyles}`}>
-          <span className="text-lg font-semibold leading-none">
+        <div
+          className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full ${gradeStyles}`}
+        >
+          <span className="font-display text-xl font-semibold leading-none">
             {result.grade === "unclear" ? "?" : result.score}
           </span>
-          {result.grade !== "unclear" ? <span className="mt-0.5 text-[10px] opacity-70">/ 100</span> : null}
+          {result.grade !== "unclear" ? (
+            <span className="mt-0.5 text-[10px] opacity-70">/ 100</span>
+          ) : null}
         </div>
         <div>
-          <p className="font-medium leading-snug">{result.message}</p>
+          <p className="font-medium leading-snug text-ink">{result.message}</p>
           {result.tips.length > 0 ? (
-            <ul className="mt-1.5 space-y-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+            <ul className="mt-1.5 space-y-0.5 text-sm text-ink-soft">
               {result.tips.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}
@@ -341,17 +345,21 @@ function ResultPanel({ result }: { result: ToneAssessment }) {
 
       <ContourPlot assessment={result} />
 
-      <div className="mt-2 flex items-center gap-4 text-xs text-zinc-500">
+      <div className="mt-2 flex items-center gap-4 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded bg-indigo-500" /> you
+          <span className="inline-block h-0.5 w-4 rounded bg-cinnabar" /> you
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-0 border-t border-dashed border-zinc-400" style={{ width: 16 }} /> ideal
+          <span
+            className="inline-block h-0 border-t border-dashed border-gold-soft"
+            style={{ width: 16 }}
+          />{" "}
+          ideal
         </span>
-        <span className={`ml-auto font-medium ${toneColor}`}>tone {result.target}</span>
+        <span className="ml-auto font-medium text-ink-soft">tone {result.target}</span>
       </div>
 
-      <p className="mt-3 text-xs text-zinc-500">
+      <p className="mt-3 text-xs text-muted">
         {Math.round(result.features.durationMs)} ms of voice · {result.features.voicedFrames} frames ·{" "}
         {result.features.riseSt >= 0 ? "+" : ""}
         {result.features.riseSt.toFixed(1)} st start → end
@@ -379,7 +387,12 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
   const pointX = (index: number) => left + (index / (contour.length - 1)) * (width - left - right);
   const pointY = (value: number) => top + (1 - (value - min) / (max - min)) * (height - top - bottom);
   const path = (points: number[]) =>
-    points.map((value, index) => `${index === 0 ? "M" : "L"}${pointX(index).toFixed(1)} ${pointY(value).toFixed(1)}`).join(" ");
+    points
+      .map(
+        (value, index) =>
+          `${index === 0 ? "M" : "L"}${pointX(index).toFixed(1)} ${pointY(value).toFixed(1)}`,
+      )
+      .join(" ");
 
   const zeroInRange = min <= 0 && max >= 0;
 
@@ -396,7 +409,7 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
           x2={width - right}
           y1={pointY(0)}
           y2={pointY(0)}
-          className="stroke-zinc-200 dark:stroke-zinc-800"
+          className="stroke-line"
           strokeWidth={1}
         />
       ) : null}
@@ -406,7 +419,7 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
         fill="none"
         strokeWidth={1.5}
         strokeDasharray="5 4"
-        className="stroke-zinc-400 dark:stroke-zinc-500"
+        className="stroke-gold-soft"
       />
       <path
         d={path(contour)}
@@ -414,13 +427,13 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
         strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="stroke-indigo-500"
+        className="stroke-cinnabar"
       />
 
-      <text x={left} y={10} fontSize={9} className="fill-zinc-400">
+      <text x={left} y={10} fontSize={9} className="fill-muted">
         higher
       </text>
-      <text x={left} y={height - 6} fontSize={9} className="fill-zinc-400">
+      <text x={left} y={height - 6} fontSize={9} className="fill-muted">
         lower
       </text>
     </svg>

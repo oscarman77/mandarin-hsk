@@ -22,7 +22,24 @@ Pages.
 - **Dexie** (IndexedDB) for cards and review history
 - **ts-fsrs** for spaced repetition (FSRS-6)
 - **pitchy** (MIT, McLeod pitch method) for on-device tone analysis
+- **Cormorant Garamond** for display text, **Noto Serif SC** for hanzi, **Geist** for UI
 - Bundled vocabulary JSON served from `public/data/`
+
+## Design
+
+Warm paper, ink, cinnabar and gold, with a hazy pagoda behind a paper veil. Panels are
+translucent, so the illustration never competes with the characters or example sentences.
+On wide screens the pagoda moves to the right, away from the text column.
+
+The background is chosen at build/request time:
+
+- drop a photo at `public/images/pagoda.jpg` (or `.jpeg`, `.png`, `.webp`) and it is used
+  automatically;
+- without one, `public/images/pagoda.svg` is used as a low-contrast placeholder.
+
+The app uses one fixed light theme; `dark:` utilities are scoped to a `.dark` class that is
+never added, so an OS dark mode cannot wash out the palette. Noto Serif SC loads from
+Google Fonts at runtime and falls back to Songti/SimSun when offline.
 
 ## Decisions
 
