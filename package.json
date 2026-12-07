@@ -7,12 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:tone": "tsx scripts/check-tone.mts"
+    "check:tone": "tsx scripts/check-tone.mts",
+    "build:content": "tsx scripts/build-content.mts"
   },
   "dependencies": {
     "dexie": "^4.4.7",
     "next": "16.5.0",
-    "pitchfinder": "^2.3.4",
+    "pitchy": "^4.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "ts-fsrs": "^6.0.1"

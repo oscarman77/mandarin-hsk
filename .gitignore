@@ -42,3 +42,6 @@ next-env.d.ts
 
 # openchamber local artifacts
 /.openchamber/
+
+# downloaded source data for the content pipeline
+/.cache/

@@ -50,7 +50,7 @@ function synth(target: ToneNumber, sampleRate = 48_000): Float32Array {
   return samples;
 }
 
-console.log("\nsynthetic audio through YIN:");
+console.log("\nsynthetic audio through MPM (pitchy):");
 for (const tone of targets) {
   const frames = extractPitches(synth(tone), 48_000);
   const contour = framesToContour(frames);
