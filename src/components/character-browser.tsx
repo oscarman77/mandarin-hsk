@@ -25,12 +25,13 @@ export function CharacterBrowser({
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
 
+  const searching = query.trim().length > 0;
+
   const filtered = useMemo(() => {
     const needle = fold(query.trim());
 
     return characters.filter((entry) => {
-      if (entry.level !== level) return false;
-      if (!needle) return true;
+      if (!needle) return entry.level === level;
 
       return (
         entry.char.includes(needle) ||
@@ -56,6 +57,7 @@ export function CharacterBrowser({
               type="button"
               onClick={() => {
                 setLevel(value);
+                setQuery("");
                 setVisible(PAGE_SIZE);
               }}
               aria-pressed={level === value}
@@ -78,7 +80,7 @@ export function CharacterBrowser({
             setQuery(event.target.value);
             setVisible(PAGE_SIZE);
           }}
-          placeholder="Search character, pinyin or meaning"
+          placeholder="Search all levels by character, pinyin or meaning"
           aria-label="Search characters"
           className="w-full rounded-full border border-line bg-white/55 px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:bg-white/80 sm:max-w-xs"
         />
@@ -86,8 +88,8 @@ export function CharacterBrowser({
 
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
         <span>
-          {query.trim()
-            ? `${filtered.length} match${filtered.length === 1 ? "" : "es"} for “${query.trim()}”`
+          {searching
+            ? `${filtered.length} match${filtered.length === 1 ? "" : "es"} across HSK 1–2 for “${query.trim()}”`
             : `${filtered.length} characters`}
         </span>
         {shown.length < filtered.length ? (
@@ -100,7 +102,7 @@ export function CharacterBrowser({
       {shown.length > 0 ? (
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
           {shown.map((entry) => (
-            <CharacterCard key={entry.char} entry={entry} />
+            <CharacterCard key={entry.char} entry={entry} showLevel={searching} />
           ))}
         </div>
       ) : (
@@ -124,7 +126,7 @@ export function CharacterBrowser({
   );
 }
 
-function CharacterCard({ entry }: { entry: CharacterEntry }) {
+function CharacterCard({ entry, showLevel }: { entry: CharacterEntry; showLevel?: boolean }) {
   return (
     <article className="panel-solid character-card p-3">
       <div className="flex items-start justify-between gap-2">
@@ -144,6 +146,12 @@ function CharacterCard({ entry }: { entry: CharacterEntry }) {
           </div>
         ))}
       </div>
+
+      {showLevel ? (
+        <div className="mt-2 text-[9px] uppercase tracking-[0.2em] text-muted">
+          HSK {entry.level}
+        </div>
+      ) : null}
     </article>
   );
 }
