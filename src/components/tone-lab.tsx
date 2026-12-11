@@ -443,10 +443,10 @@ function ResultPanel({ result }: { result: ToneAssessment }) {
         </span>
         <span className="flex items-center gap-1.5">
           <span
-            className="inline-block h-0 border-t border-dashed border-gold-soft"
-            style={{ width: 16 }}
+            className="inline-block h-2 w-4 rounded-sm"
+            style={{ background: "rgba(194, 160, 97, 0.28)" }}
           />{" "}
-          ideal
+          native range
         </span>
         <span className="ml-auto font-medium text-ink-soft">tone {result.target}</span>
       </div>
@@ -466,7 +466,7 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
   const values = [...contour, ...template];
   const lowest = Math.min(...values);
   const highest = Math.max(...values);
-  const padding = Math.max(0.8, (highest - lowest) * 0.12);
+  const padding = Math.max(1.2, (highest - lowest) * 0.15);
   const min = lowest - padding;
   const max = highest + padding;
 
@@ -488,6 +488,14 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
       .join(" ");
 
   const zeroInRange = min <= 0 && max >= 0;
+  const halfWidth = 0.7;
+  const bandTop = template.map(
+    (value, index) => `${pointX(index).toFixed(1)} ${pointY(value + halfWidth).toFixed(1)}`,
+  );
+  const bandBottom = template
+    .map((value, index) => `${pointX(index).toFixed(1)} ${pointY(value - halfWidth).toFixed(1)}`)
+    .reverse();
+  const bandPath = `M ${bandTop.join(" L ")} L ${bandBottom.join(" L ")} Z`;
 
   return (
     <svg
@@ -507,13 +515,7 @@ function ContourPlot({ assessment }: { assessment: ToneAssessment }) {
         />
       ) : null}
 
-      <path
-        d={path(template)}
-        fill="none"
-        strokeWidth={1.5}
-        strokeDasharray="5 4"
-        className="stroke-gold-soft"
-      />
+      <path d={bandPath} fill="rgba(194, 160, 97, 0.16)" />
       <path
         d={path(contour)}
         fill="none"

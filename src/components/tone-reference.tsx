@@ -31,6 +31,15 @@ export function ToneReference() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const guidedToneRef = useRef<GuidedTone | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const nativeAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopNativeAudio = useCallback(() => {
+    const audio = nativeAudioRef.current;
+    if (!audio) return;
+    nativeAudioRef.current = null;
+    audio.pause();
+    audio.currentTime = 0;
+  }, []);
 
   const stopGuidedTone = useCallback(() => {
     const guided = guidedToneRef.current;
@@ -46,7 +55,7 @@ export function ToneReference() {
     guided.gain.disconnect();
   }, []);
 
-  /** Pitch guide for when no speech voice is available: a soft, sung contour. */
+  /** Pitch guide for when neither native audio nor speech is available. */
   const playGuidedTone = useCallback((tone: ToneNumber) => {
     if (typeof window === "undefined") return;
     const AudioContextClass =
@@ -73,7 +82,6 @@ export function ToneReference() {
     }
     oscillator.frequency.setValueCurveAtTime(curve, now, FALLBACK_SECONDS);
 
-    // Soft attack and release so the guide does not click.
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(0.16, now + 0.06);
     gain.gain.setValueAtTime(0.16, now + FALLBACK_SECONDS - 0.22);
@@ -95,10 +103,9 @@ export function ToneReference() {
     oscillator.stop(now + FALLBACK_SECONDS + 0.02);
   }, []);
 
-  const playTone = useCallback(
+  /** Speech synthesis is the second choice after the native recordings. */
+  const playSyntheticReference = useCallback(
     (item: (typeof TONES)[number]) => {
-      stopGuidedTone();
-
       const synth = getSpeechSynthesis();
       if (synth) {
         try {
@@ -113,7 +120,6 @@ export function ToneReference() {
             .find((candidate) => candidate.lang.replace("_", "-").toLowerCase().startsWith("zh"));
           if (voice) utterance.voice = voice;
 
-          // A failed utterance still needs an audible reference.
           utterance.onerror = (event) => {
             if (event.error === "canceled" || event.error === "interrupted") return;
             playGuidedTone(item.tone);
@@ -129,7 +135,35 @@ export function ToneReference() {
 
       playGuidedTone(item.tone);
     },
-    [playGuidedTone, stopGuidedTone],
+    [playGuidedTone],
+  );
+
+  const playTone = useCallback(
+    (item: (typeof TONES)[number]) => {
+      stopGuidedTone();
+      stopNativeAudio();
+      getSpeechSynthesis()?.cancel();
+
+      const audio = new Audio(`/audio/tones/tone${item.tone}.wav`);
+      nativeAudioRef.current = audio;
+
+      let fellBack = false;
+      const fallback = () => {
+        if (fellBack) return;
+        fellBack = true;
+        if (nativeAudioRef.current === audio) nativeAudioRef.current = null;
+        playSyntheticReference(item);
+      };
+
+      audio.onerror = fallback;
+      audio.onended = () => {
+        if (nativeAudioRef.current === audio) nativeAudioRef.current = null;
+      };
+
+      const playback = audio.play();
+      if (playback) playback.catch(fallback);
+    },
+    [playSyntheticReference, stopGuidedTone, stopNativeAudio],
   );
 
   useEffect(() => {
@@ -137,13 +171,14 @@ export function ToneReference() {
       utteranceRef.current = null;
       getSpeechSynthesis()?.cancel();
       stopGuidedTone();
+      stopNativeAudio();
       const context = audioContextRef.current;
       audioContextRef.current = null;
       if (context && context.state !== "closed") {
         void context.close().catch(() => {});
       }
     };
-  }, [stopGuidedTone]);
+  }, [stopGuidedTone, stopNativeAudio]);
 
   return (
     <section

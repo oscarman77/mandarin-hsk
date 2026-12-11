@@ -11,9 +11,10 @@ working pieces: an FSRS review session, an on-device tone lab and a character in
   changing the FSRS schedule. Part of speech appears in plain words before the meaning, and
   the HSK-relevant sense is listed first. Each card shows up to two graded example sentences
   with pinyin and translation, with the target word highlighted.
-- **`/tone`** — record one syllable, see its pitch contour against the ideal tone, and get
-  specific spoken-style feedback ("Tone 3 falls low in the middle before rising").
-  A synthetic sample runs the whole analyser without a microphone.
+- **`/tone`** — record one syllable, see its pitch against a **native-speaker range**
+  extracted from real recordings, and get specific spoken-style feedback ("Tone 3 falls
+  low in the middle before rising"). Native reference audio is available for all four
+  tones; a synthetic sample runs the analyser without a microphone.
 - **`/characters`** — 1,800 HSK 1–6 characters with pinyin and meanings, grouped by level.
   Search across all six levels by character, pinyin or English; 60 load at a time with
   "Show more" to keep the list fast on phones.

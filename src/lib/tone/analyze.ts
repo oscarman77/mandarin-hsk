@@ -1,3 +1,5 @@
+import toneTemplates from "../../content/tone-templates.json";
+
 export type ToneNumber = 1 | 2 | 3 | 4;
 
 export type ToneGrade = "good" | "close" | "off" | "unclear";
@@ -96,25 +98,23 @@ function toSemitones(hz: number): number {
   return 12 * Math.log2(hz / REFERENCE_HZ);
 }
 
+const NATIVE_TEMPLATES = toneTemplates.templates as Record<string, number[]>;
+
 /**
- * Canonical pitch shape for a tone, in semitones, sampled at `x` from 0 to 1.
- * These are shapes, not absolute pitches: the level is removed before comparison.
+ * Pitch shape for a tone, sampled at `x` from 0 to 1. The shapes come from
+ * native-syllable recordings (audio-cmn), not from an idealized diagram; the
+ * absolute pitch level is removed before comparison.
  */
 export function toneTemplateAt(target: ToneNumber, x: number): number {
-  switch (target) {
-    case 1:
-      return 0;
-    case 2:
-      return -0.4 + 2.8 * x;
-    case 3: {
-      const dipAt = 0.42;
-      return x <= dipAt
-        ? -0.2 - 2.4 * (x / dipAt)
-        : -2.6 + 4.0 * ((x - dipAt) / (1 - dipAt));
-    }
-    case 4:
-      return 2.6 - 5.6 * x;
-  }
+  const template = NATIVE_TEMPLATES[String(target)];
+  if (!template || template.length === 0) return 0;
+
+  const position = Math.min(1, Math.max(0, x)) * (template.length - 1);
+  const lower = Math.floor(position);
+  const upper = Math.min(template.length - 1, Math.ceil(position));
+  const fraction = position - lower;
+
+  return template[lower] * (1 - fraction) + template[upper] * fraction;
 }
 
 function templateFor(target: ToneNumber): number[] {
