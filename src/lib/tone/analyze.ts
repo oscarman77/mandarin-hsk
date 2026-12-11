@@ -163,17 +163,32 @@ export function framesToContour(frames: PitchFrame[]): Contour | null {
 
   if (best.length < 6) return null;
 
-  const semitones = fixOctaveJumps(
-    best.map((index) => toSemitones(frames[index].hz as number)),
-  );
-  const smoothed = medianFilter(semitones, 3);
   const first = frames[best[0]];
   const last = frames[best[best.length - 1]];
+  const span = Math.max(1, last.timeMs - first.timeMs);
+
+  // Drop the onset (nasal, breath, click) and the final decay; a tone is judged
+  // on the vowel nucleus, which is also what the native templates use.
+  const trimStart = Math.min(80, span * 0.15);
+  const trimEnd = Math.min(50, span * 0.1);
+
+  let kept = best.filter((index) => {
+    const time = frames[index].timeMs;
+    return time >= first.timeMs + trimStart && time <= last.timeMs - trimEnd;
+  });
+  if (kept.length < 6) kept = best;
+
+  const startFrame = frames[kept[0]];
+  const endFrame = frames[kept[kept.length - 1]];
+  const semitones = fixOctaveJumps(
+    kept.map((index) => toSemitones(frames[index].hz as number)),
+  );
+  const smoothed = medianFilter(semitones, 3);
 
   return {
     values: smoothed,
-    durationMs: Math.max(1, last.timeMs - first.timeMs),
-    voicedFrames: best.length,
+    durationMs: Math.max(1, endFrame.timeMs - startFrame.timeMs),
+    voicedFrames: kept.length,
   };
 }
 
@@ -340,7 +355,7 @@ export function analyseContour(contour: Contour, target: ToneNumber): ToneAssess
       target,
       score: 0,
       grade: "unclear",
-      message: "I could not hear enough voice. Hold the syllable for about half a second and try again.",
+      message: "I could not hear enough voice. Hold the vowel for about a third of a second and try again.",
       tips: [],
       contour: curve,
       template,

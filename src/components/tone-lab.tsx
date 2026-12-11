@@ -125,7 +125,7 @@ export function ToneLab() {
 
     const total = collected.reduce((sum, chunk) => sum + chunk.length, 0);
     if (!context || total < context.sampleRate * 0.2) {
-      setError("I could not hear enough voice. Hold the syllable for about half a second and try again.");
+      setError("I could not hear enough voice. Hold the vowel for about a third of a second and try again.");
       setPhase("idle");
       return;
     }
@@ -145,7 +145,7 @@ export function ToneLab() {
         const contour = framesToContour(frames);
 
         if (!contour) {
-          setError("I could not hear a steady pitch. Hold the syllable for about half a second and try again.");
+          setError("I could not hear a steady pitch. Hold the vowel for about a third of a second and try again.");
           setPhase("idle");
           return;
         }
@@ -183,9 +183,32 @@ export function ToneLab() {
 
       const processor = context.createScriptProcessor(4096, 1, 1);
       processorRef.current = processor;
+
+      let heardVoice = false;
+      let silenceMs = 0;
+      let stopScheduled = false;
+
       processor.onaudioprocess = (event) => {
         const input = event.inputBuffer.getChannelData(0);
         chunksRef.current.push(new Float32Array(input));
+
+        let energy = 0;
+        for (let index = 0; index < input.length; index++) {
+          energy += input[index] * input[index];
+        }
+        const rms = Math.sqrt(energy / input.length);
+        const chunkMs = (input.length / context.sampleRate) * 1000;
+
+        if (rms > 0.012) {
+          heardVoice = true;
+          silenceMs = 0;
+        } else if (heardVoice) {
+          silenceMs += chunkMs;
+          if (silenceMs > 450 && !stopScheduled) {
+            stopScheduled = true;
+            window.setTimeout(stopRecording, 0);
+          }
+        }
       };
 
       const sink = context.createGain();
@@ -372,7 +395,7 @@ export function ToneLab() {
               />
             </div>
             <p className="mt-1 text-[10px] text-muted">
-              Input level — hold the vowel steadily
+              Input level — say the syllable once
             </p>
           </div>
         ) : null}
