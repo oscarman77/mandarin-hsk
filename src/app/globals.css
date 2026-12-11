@@ -109,6 +109,14 @@ body {
     background: rgba(246, 238, 224, 0.62);
   }
 
+  /* Opaque variant for long lists: avoids hundreds of backdrop-filter layers. */
+  .panel-solid {
+    border-radius: 1.1rem;
+    border: 1px solid var(--line);
+    background: #fbf6ec;
+    box-shadow: 0 18px 40px -34px rgba(62, 45, 24, 0.45);
+  }
+
   .chip {
     display: inline-flex;
     align-items: center;

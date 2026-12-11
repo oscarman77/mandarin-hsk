@@ -12,8 +12,9 @@ working pieces: an FSRS review session and an on-device tone lab.
 - **`/tone`** — record one syllable, see its pitch contour against the ideal tone, and get
   specific spoken-style feedback ("Tone 3 falls low in the middle before rising").
   A synthetic sample runs the whole analyser without a microphone.
-- **`/characters`** — 600 HSK 1–2 characters with pinyin and meanings, grouped by level and
-  ordered by how often each reading appears in the vocabulary.
+- **`/characters`** — 600 HSK 1–2 characters with pinyin and meanings, grouped by level.
+  Search by character, pinyin or English; 60 load at a time with "Show more" to keep the
+  list fast on phones.
 
 No backend, no accounts, no uploads. Deploys as a static/SSR app on Vercel or Cloudflare
 Pages.
