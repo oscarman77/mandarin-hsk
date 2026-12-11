@@ -1,19 +1,19 @@
 # Mandarin HSK
 
-A local-first Mandarin learning app for the new HSK 3.0 standard. It currently has two
-working pieces: an FSRS review session and an on-device tone lab.
+A local-first Mandarin learning app for the new HSK 3.0 standard. It currently has three
+working pieces: an FSRS review session, an on-device tone lab and a character index.
 
 ## Features
 
-- **`/study`** — 1,256 HSK 3.0 level 1–2 words, scheduled with FSRS-6. Progress lives in
+- **`/study`** — 5,363 HSK 3.0 level 1–6 words, scheduled with FSRS-6. Progress lives in
   IndexedDB; rating buttons preview the next interval. Part of speech appears in plain words
   before the meaning, and the HSK-relevant sense is listed first. Each card shows up to two
   graded example sentences with pinyin and translation, with the target word highlighted.
 - **`/tone`** — record one syllable, see its pitch contour against the ideal tone, and get
   specific spoken-style feedback ("Tone 3 falls low in the middle before rising").
   A synthetic sample runs the whole analyser without a microphone.
-- **`/characters`** — 600 HSK 1–2 characters with pinyin and meanings, grouped by level.
-  Search across both levels by character, pinyin or English; 60 load at a time with
+- **`/characters`** — 1,800 HSK 1–6 characters with pinyin and meanings, grouped by level.
+  Search across all six levels by character, pinyin or English; 60 load at a time with
   "Show more" to keep the list fast on phones.
 
 No backend, no accounts, no uploads. Deploys as a static/SSR app on Vercel or Cloudflare
@@ -58,15 +58,15 @@ Google Fonts at runtime and falls back to Songti/SimSun when offline.
 - **FSRS-6, not FSRS-7.** FSRS-7 lets the model override learning steps, sending a brand-new
   card straight to a multi-day interval. FSRS-6 with `1m`/`10m` steps fits a first pass
   through vocabulary better.
-- **Level 1–2 first.** Levels 1–4 are well-resourced; 7–9 is a single band with thinner
-  example sentences and audio.
+- **Levels 1–6 first.** Levels 1–4 are well-resourced and 5–6 reasonably so; 7–9 is a single
+  band with thinner example sentences and audio.
 
 ## Content pipeline
 
 `public/data/hsk.json` is generated, not hand-edited. `npm run build:content`:
 
-1. reads the raw word lists, official HSK pinyin table and sentence dataset from `.cache/`
-   (or downloads them from pinned commits),
+1. reads the raw word lists for levels 1–6, official HSK pinyin table and sentence dataset
+   from `.cache/` (or downloads them from pinned commits),
 2. selects the CC-CEDICT form whose reading matches the official HSK pinyin, trims meanings
    to three, and normalises the schema,
 3. aligns each sentence's tokens to character offsets, then links every word to up to two
@@ -77,8 +77,9 @@ Google Fonts at runtime and falls back to Songti/SimSun when offline.
 
 Source: [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary)
 at commit `7ac65bf`, which is MIT licensed and derives definitions from CC-CEDICT. The
-digitised list has 506 level-1 and 750 level-2 entries; community counts can differ by a
-handful of entries from the official PDF. See [NOTICE.md](./NOTICE.md).
+digitised list has 506 level-1, 750 level-2, 953 level-3, 972 level-4, 1,059 level-5 and
+1,123 level-6 entries; community counts can differ by a handful of entries from the
+official PDF. See [NOTICE.md](./NOTICE.md).
 
 Readings and part of speech come from the HSK website data in
 [ivankra/hsk30](https://github.com/ivankra/hsk30) at commit `4ff9e39`. Matching that
@@ -87,10 +88,10 @@ official row; the rest fall back to a lowercase, non-variant CC-CEDICT reading.
 
 Example sentences come from
 [no7z/hsk-sentences-audio](https://github.com/no7z/hsk-sentences-audio) at commit
-`593509c` (CC BY-SA 4.0). 1,251 of 1,256 words (99.6%) have at least one; the remaining
-five (分, 干, 上边, 有时, 有一些) show no example rather than a misleading substring match.
-A short curated override list covers words that only occur inside a token, such as
-差 in 差一点儿 and 子 in 桌子.
+`593509c` (CC BY-SA 4.0). 5,282 of 5,363 words (98.5%) have at least one; words without a
+confident match show no example rather than a misleading substring match. A short curated
+override list covers words that only occur inside a token, such as 差 in 差一点儿 and 子
+in 桌子.
 
 ## Scripts
 
@@ -121,7 +122,7 @@ scripts/          content pipeline and regression checks
 ## Status
 
 Working: seeding, review queue, FSRS scheduling, review log, example sentences, tone
-assessment, character index.
+assessment, and a searchable character index for HSK levels 1–6.
 
 Not built yet: JSON export/import of progress, sentence audio, browsing/search, linking a
 word to a tone drill, and lessons. The tone thresholds are tuned on synthetic signals and

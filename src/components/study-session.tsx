@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import metaJson from "@/content/meta.json";
 import type { CardRow } from "@/lib/db";
+import { levelRange, type AppMeta } from "@/lib/meta";
 import { ensureSeeded } from "@/lib/seed";
 import { Rating, type Grade } from "@/lib/srs";
 import {
@@ -14,6 +16,8 @@ import {
   getStudyStats,
   type StudyStats,
 } from "@/lib/study";
+
+const meta = metaJson as AppMeta;
 
 const RATINGS: { grade: Grade; label: string; tone: string }[] = [
   {
@@ -216,7 +220,7 @@ export function StudySession() {
           <p className="mt-2 font-cjk text-sm text-muted">温故而知新</p>
         </div>
         <p className="max-w-[13rem] text-right text-xs leading-relaxed text-ink-soft">
-          HSK 3.0 levels 1–2, scheduled with FSRS.
+          HSK 3.0 levels {levelRange(meta.levels)}, scheduled with FSRS.
         </p>
       </div>
 

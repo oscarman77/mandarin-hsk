@@ -25,6 +25,22 @@ export function CharacterBrowser({
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
 
+  const levels = useMemo(
+    () =>
+      Object.keys(counts)
+        .map(Number)
+        .filter((value) => Number.isInteger(value) && (counts[String(value)] ?? 0) > 0)
+        .sort((a, b) => a - b),
+    [counts],
+  );
+
+  const levelRange =
+    levels.length > 0
+      ? levels[0] === levels[levels.length - 1]
+        ? `HSK ${levels[0]}`
+        : `HSK ${levels[0]}–${levels[levels.length - 1]}`
+      : "HSK";
+
   const searching = query.trim().length > 0;
 
   const filtered = useMemo(() => {
@@ -50,8 +66,8 @@ export function CharacterBrowser({
   return (
     <div>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-2" role="group" aria-label="HSK level">
-          {[1, 2].map((value) => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="HSK level">
+          {levels.map((value) => (
             <button
               key={value}
               type="button"
@@ -89,7 +105,7 @@ export function CharacterBrowser({
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
         <span>
           {searching
-            ? `${filtered.length} match${filtered.length === 1 ? "" : "es"} across HSK 1–2 for “${query.trim()}”`
+            ? `${filtered.length} match${filtered.length === 1 ? "" : "es"} across ${levelRange} for “${query.trim()}”`
             : `${filtered.length} characters`}
         </span>
         {shown.length < filtered.length ? (

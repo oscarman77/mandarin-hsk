@@ -28,11 +28,12 @@ const CHARS_CACHE = path.join(CACHE_DIR, "hsk30-chars.csv");
 const CEDICT_CACHE = path.join(process.cwd(), ".cache", "cedict_1_0_ts_utf-8_mdbg.txt.gz");
 const OUTPUT = path.join(process.cwd(), "public", "data", "hsk.json");
 const CHARACTERS_OUTPUT = path.join(process.cwd(), "src", "content", "characters.json");
+const META_OUTPUT = path.join(process.cwd(), "src", "content", "meta.json");
 
 const CHARS_URL = `https://raw.githubusercontent.com/${OFFICIAL_REPO}/${OFFICIAL_COMMIT}/hsk30-chars.csv`;
 const CEDICT_URL = "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz";
 
-const LEVELS = [1, 2] as const;
+const LEVELS = [1, 2, 3, 4, 5, 6] as const;
 
 interface SourceForm {
   traditional?: string;
@@ -190,7 +191,7 @@ async function loadOfficialRows(): Promise<OfficialRow[]> {
 
   for (const cells of table.slice(1)) {
     const level = Number(cells[levelAt]);
-    if (level !== 1 && level !== 2) continue;
+    if (!Number.isInteger(level) || level < 1 || level > 6) continue;
 
     const cedict = (cells[cedictAt] ?? "").split("/")[0];
     const match = cedict.match(/\|([^[]+)\[([^\]]+)\]/);
@@ -250,7 +251,7 @@ async function loadCharRows(): Promise<CharRow[]> {
   const rows: CharRow[] = [];
   for (const cells of table.slice(1)) {
     const level = Number(cells[levelAt]);
-    if (level !== 1 && level !== 2) continue;
+    if (!Number.isInteger(level) || level < 1 || level > 6) continue;
 
     const char = (cells[charAt] ?? "").trim();
     if (!char) continue;
@@ -408,7 +409,7 @@ function cleanCharacterMeaning(defs: string[]): string {
   return parts.join("; ");
 }
 
-async function buildCharacters(words: VocabWord[]): Promise<void> {
+async function buildCharacters(words: VocabWord[]): Promise<CharacterFile> {
   const rows = await loadCharRows();
   const cedict = await loadCedict();
 
@@ -438,10 +439,19 @@ async function buildCharacters(words: VocabWord[]): Promise<void> {
   const missing: string[] = [];
 
   for (const row of rows) {
-    const candidates = (cedict.get(row.char) ?? [])
+    let candidates = (cedict.get(row.char) ?? [])
       .map((entry) => ({ entry, score: scoreCedictEntry(entry, usage.get(row.char)) }))
       .filter((item) => item.score >= 0)
       .sort((a, b) => b.score - a.score || a.entry.numeric.localeCompare(b.entry.numeric));
+
+    // Some characters only have a "surname", "place name" or "used in" entry.
+    // For a reference list it is better to show that than to omit the character.
+    if (candidates.length === 0) {
+      candidates = (cedict.get(row.char) ?? [])
+        .filter((entry) => entry.defs.length > 0 && entry.numeric !== "r5")
+        .map((entry) => ({ entry, score: 0 }))
+        .sort((a, b) => a.entry.numeric.localeCompare(b.entry.numeric));
+    }
 
     const readings: CharacterEntry["readings"] = [];
     const seen = new Set<string>();
@@ -479,7 +489,7 @@ async function buildCharacters(words: VocabWord[]): Promise<void> {
   if (missing.length > 0) {
     console.warn(`characters without readings: ${missing.join(" ")}`);
   }
-  if (characters.length < 580) {
+  if (characters.length < 1700) {
     throw new Error(`Character coverage too low: ${characters.length}/${rows.length}`);
   }
 
@@ -503,8 +513,12 @@ async function buildCharacters(words: VocabWord[]): Promise<void> {
   await mkdir(path.dirname(CHARACTERS_OUTPUT), { recursive: true });
   await writeFile(CHARACTERS_OUTPUT, JSON.stringify(file), "utf8");
   console.log(
-    `characters: ${characters.length} (${counts["1"] ?? 0} level 1, ${counts["2"] ?? 0} level 2)`,
+    `characters: ${characters.length} (${LEVELS.map(
+      (level) => `L${level} ${counts[String(level)] ?? 0}`,
+    ).join(", ")})`,
   );
+
+  return file;
 }
 
 function isVariantForm(form: SourceForm): boolean {
@@ -761,7 +775,7 @@ async function main() {
     `official pinyin matched: ${officialMatched}/${words.length} (${((officialMatched / words.length) * 100).toFixed(1)}%)`,
   );
 
-  if (counts["1"] < 400 || counts["2"] < 400) {
+  if (LEVELS.some((level) => (counts[String(level)] ?? 0) < 400)) {
     throw new Error(`Unexpected word counts: ${JSON.stringify(counts)}`);
   }
 
@@ -770,7 +784,7 @@ async function main() {
 
   const allSentences = await loadSentences();
   const prepared = allSentences
-    .filter((sentence) => sentence.hsk_level === 1 || sentence.hsk_level === 2)
+    .filter((sentence) => sentence.hsk_level >= 1 && sentence.hsk_level <= 6)
     .filter((sentence) => sentence.chinese && sentence.pinyin && sentence.translation?.en)
     .map((sentence) => ({ sentence, tokens: alignTokens(sentence) }));
 
@@ -833,7 +847,18 @@ async function main() {
     throw new Error(`Example coverage too low: ${(coverage * 100).toFixed(1)}%`);
   }
 
-  await buildCharacters(words);
+  const characterFile = await buildCharacters(words);
+
+  await writeFile(
+    META_OUTPUT,
+    JSON.stringify({
+      wordCount: words.length,
+      characterCount: characterFile.characters.length,
+      sentenceCount: Object.keys(sentenceTable).length,
+      levels: LEVELS,
+    }),
+    "utf8",
+  );
 
   const file: VocabFile = {
     version: "hsk30-2021",

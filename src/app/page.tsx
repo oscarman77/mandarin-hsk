@@ -1,5 +1,10 @@
 import Link from "next/link";
 
+import metaJson from "@/content/meta.json";
+import { levelRange, type AppMeta } from "@/lib/meta";
+
+const meta = metaJson as AppMeta;
+
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-16 sm:py-24">
@@ -9,7 +14,9 @@ export default function Home() {
         </span>
         <div>
           <p className="eyebrow">汉语 · HSK 3.0</p>
-          <p className="mt-1 text-xs tracking-wide text-muted">Levels 1–2 · 1,256 words</p>
+          <p className="mt-1 text-xs tracking-wide text-muted">
+            Levels {levelRange(meta.levels)} · {meta.wordCount.toLocaleString("en-US")} words
+          </p>
         </div>
       </div>
 

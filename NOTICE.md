@@ -2,7 +2,7 @@
 
 ## HSK 3.0 vocabulary
 
-`public/data/hsk.json` is generated from the level 1 and level 2 lists in
+`public/data/hsk.json` is generated from the HSK level 1–6 lists in
 [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary)
 at commit `7ac65bf1a6387d35f1ade478906172a19311c7f9`.
 
@@ -40,7 +40,8 @@ Regenerate with `npm run build:content`; source files are cached in `.cache/`
 
 ## Character index
 
-`src/content/characters.json` is generated from the official HSK 3.0 character list in
+`src/content/characters.json` is generated from the official HSK 3.0 character list for
+levels 1–6 (1,800 characters) in
 [ivankra/hsk30](https://github.com/ivankra/hsk30) at commit
 `4ff9e3915ce87baaecd7ebe263085573a4ea3192` (MIT). Pinyin and English glosses come from
 [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), which is licensed
