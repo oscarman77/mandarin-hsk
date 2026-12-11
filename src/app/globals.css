@@ -64,7 +64,6 @@ body {
   background-position: center 18%;
   background-repeat: no-repeat;
   opacity: 0.58;
-  filter: saturate(0.88) contrast(0.96);
 }
 
 /* On wide screens the pagoda moves to the right, leaving paper behind the text. */
@@ -90,7 +89,15 @@ body {
       rgba(245, 238, 227, 0.74) 46%,
       rgba(243, 235, 221, 0.93) 100%
     );
-  backdrop-filter: blur(1.5px);
+}
+
+/* On phones, let the backdrop scroll away on the long character list instead of
+   repainting a fixed, full-screen layer under every scroll frame. */
+@media (max-width: 767px) {
+  body:has(.characters-page) .site-background,
+  body:has(.characters-page) .site-veil {
+    position: absolute;
+  }
 }
 
 /* Paper panels keep every glyph on a calm, high-contrast surface. */
@@ -114,7 +121,11 @@ body {
     border-radius: 1.1rem;
     border: 1px solid var(--line);
     background: #fbf6ec;
-    box-shadow: 0 18px 40px -34px rgba(62, 45, 24, 0.45);
+  }
+
+  .character-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 150px;
   }
 
   .chip {

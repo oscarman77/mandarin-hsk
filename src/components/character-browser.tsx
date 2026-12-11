@@ -126,7 +126,7 @@ export function CharacterBrowser({
 
 function CharacterCard({ entry }: { entry: CharacterEntry }) {
   return (
-    <article className="panel-solid p-3">
+    <article className="panel-solid character-card p-3">
       <div className="flex items-start justify-between gap-2">
         <span className="font-cjk text-4xl leading-none text-ink">{entry.char}</span>
         {entry.traditional ? (

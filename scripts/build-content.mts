@@ -342,7 +342,7 @@ function numericToPinyin(numeric: string): string {
 }
 
 const CHARACTER_NOISE =
-  /^(surname|variant of|archaic|old variant|used in|place name|abbr\. for|see also|\(archaic\)|\(dialect\))/i;
+  /^(surname|variant of|archaic|old variant|used in|place name|abbr\. for|see also|euphemistic|vulgar|derog|\(archaic\)|\(dialect\))/i;
 
 function scoreCedictEntry(
   entry: CedictEntry,

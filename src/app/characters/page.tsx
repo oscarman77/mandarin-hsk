@@ -14,7 +14,7 @@ const file = charactersData as CharacterFile;
 
 export default function CharactersPage() {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
+    <main className="characters-page mx-auto w-full max-w-5xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
       <div className="flex items-center justify-between">
         <Link href="/" className="text-sm text-ink-soft transition-colors hover:text-cinnabar">
           ← Mandarin HSK
