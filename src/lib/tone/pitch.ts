@@ -2,23 +2,42 @@ import { PitchDetector } from "pitchy";
 
 import type { PitchFrame } from "./analyze";
 
+/** Bring quiet phone recordings up to a workable level before pitch tracking. */
+export function normalizePeak(samples: Float32Array, target = 0.9): Float32Array {
+  let peak = 0;
+  for (let index = 0; index < samples.length; index++) {
+    const value = Math.abs(samples[index]);
+    if (value > peak) peak = value;
+  }
+
+  if (peak === 0) return samples;
+
+  const gain = target / peak;
+  const normalized = new Float32Array(samples.length);
+  for (let index = 0; index < samples.length; index++) {
+    normalized[index] = samples[index] * gain;
+  }
+
+  return normalized;
+}
+
 /**
- * 2048 samples is ~43 ms at 48 kHz and gives MPM enough periods for a low male
- * voice. The detector is stateful, so build one per recording.
+ * 4096 samples is ~85 ms at 48 kHz. That is long enough for MPM to lock onto a
+ * low male voice (more periods) while still tracking a single syllable. The
+ * detector is stateful, so build one per recording.
  */
-const FRAME_SIZE = 2048;
+const FRAME_SIZE = 4096;
 const HOP_MS = 10;
-const MIN_RMS = 0.008;
+const MIN_RMS = 0.0025;
 const MIN_HZ = 60;
-const MAX_HZ = 500;
-const MIN_CLARITY = 0.85;
+const MAX_HZ = 600;
+const MIN_CLARITY = 0.75;
 
 /**
  * Track F0 over a mono recording. Frames without a confident pitch are kept with
  * `hz: null` so the caller can tell silence from a gap inside a syllable.
  */
-export function extractPitches(samples: Float32Array, sampleRate: number): PitchFrame[] {
-  const detector = PitchDetector.forFloat32Array(FRAME_SIZE);
+export function extractPitches(samples: Float32Array, sampleRate: number): PitchFrame[] {  const detector = PitchDetector.forFloat32Array(FRAME_SIZE);
   detector.clarityThreshold = MIN_CLARITY;
   detector.minVolumeAbsolute = MIN_RMS;
 
@@ -37,11 +56,7 @@ export function extractPitches(samples: Float32Array, sampleRate: number): Pitch
     let hz: number | null = null;
     if (rms >= MIN_RMS) {
       const [detected, clarity] = detector.findPitch(frame, sampleRate);
-      if (
-        detected >= MIN_HZ &&
-        detected <= MAX_HZ &&
-        clarity >= MIN_CLARITY
-      ) {
+      if (detected >= MIN_HZ && detected <= MAX_HZ && clarity >= MIN_CLARITY) {
         hz = detected;
       }
     }

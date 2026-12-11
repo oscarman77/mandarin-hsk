@@ -34,10 +34,17 @@ const short = analyseContour({ values: [0, 0, 0], durationMs: 60, voicedFrames: 
 console.log("\nshort clip:", short.grade, "—", short.message);
 
 // Full chain: synthesise audio, track F0, trim, assess.
-function synth(target: ToneNumber, sampleRate = 48_000): Float32Array {
+function synth(
+  target: ToneNumber,
+  {
+    sampleRate = 48_000,
+    baseHz = 155,
+    amplitude = 0.32,
+    noise = 0,
+  }: { sampleRate?: number; baseHz?: number; amplitude?: number; noise?: number } = {},
+): Float32Array {
   const length = Math.floor(1.1 * sampleRate);
   const samples = new Float32Array(length);
-  const baseHz = 155;
   let phase = 0;
 
   for (let index = 0; index < length; index++) {
@@ -45,7 +52,10 @@ function synth(target: ToneNumber, sampleRate = 48_000): Float32Array {
     const hz = baseHz * 2 ** (toneTemplateAt(target, t) / 12);
     phase += (2 * Math.PI * hz) / sampleRate;
     const envelope = Math.min(1, t / 0.06, (1 - t) / 0.12);
-    samples[index] = envelope * (0.32 * Math.sin(phase) + 0.1 * Math.sin(phase * 2));
+    const noiseValue = noise > 0 ? (Math.random() * 2 - 1) * noise : 0;
+    samples[index] =
+      envelope * (amplitude * Math.sin(phase) + amplitude * 0.3 * Math.sin(phase * 2)) +
+      noiseValue;
   }
   return samples;
 }
@@ -60,6 +70,23 @@ for (const tone of targets) {
   }
   const result = analyseContour(contour, tone);
   console.log(
-    `tone ${tone}: score ${result.score} (${result.grade}), ${Math.round(contour.durationMs)} ms, ${contour.voicedFrames} frames — ${result.message}`,
+    `tone ${tone}: score ${result.score} (${result.grade}), ${Math.round(contour.durationMs)} ms, ${contour.voicedFrames} frames, ${result.features.rangeSt.toFixed(1)} st range — ${result.message}`,
+  );
+}
+
+console.log("\nquiet low voice (105 Hz, low level, noise):");
+for (const tone of targets) {
+  const frames = extractPitches(
+    synth(tone, { baseHz: 105, amplitude: 0.05, noise: 0.008 }),
+    48_000,
+  );
+  const contour = framesToContour(frames);
+  if (!contour) {
+    console.log(`tone ${tone}: no contour`);
+    continue;
+  }
+  const result = analyseContour(contour, tone);
+  console.log(
+    `tone ${tone}: score ${result.score} (${result.grade}), ${Math.round(contour.durationMs)} ms, ${contour.voicedFrames} frames, ${result.features.rangeSt.toFixed(1)} st range — ${result.message}`,
   );
 }

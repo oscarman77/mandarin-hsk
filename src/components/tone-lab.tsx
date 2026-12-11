@@ -10,7 +10,7 @@ import {
   type ToneAssessment,
   type ToneNumber,
 } from "@/lib/tone/analyze";
-import { extractPitches } from "@/lib/tone/pitch";
+import { extractPitches, normalizePeak } from "@/lib/tone/pitch";
 
 type Phase = "idle" | "recording" | "analysing" | "result";
 
@@ -21,7 +21,7 @@ const TONES: { tone: ToneNumber; char: string; pinyin: string; hint: string }[] 
   { tone: 4, char: "骂", pinyin: "mà", hint: "sharp fall" },
 ];
 
-const MAX_RECORDING_MS = 2400;
+const MAX_RECORDING_MS = 3000;
 const SAMPLE_RATE = 48_000;
 
 function synthesize(target: ToneNumber): Float32Array {
@@ -90,7 +90,10 @@ export function ToneLab() {
         const buffer = await blob.arrayBuffer();
         const context = ensureAudioContext();
         const audio = await context.decodeAudioData(buffer);
-        const frames = extractPitches(audio.getChannelData(0), audio.sampleRate);
+        const frames = extractPitches(
+          normalizePeak(audio.getChannelData(0)),
+          audio.sampleRate,
+        );
         const contour = framesToContour(frames);
 
         if (!contour) {
@@ -123,7 +126,8 @@ export function ToneLab() {
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
-          autoGainControl: false,
+          autoGainControl: true,
+          channelCount: 1,
         },
       });
       streamRef.current = stream;
@@ -370,7 +374,8 @@ function ResultPanel({ result }: { result: ToneAssessment }) {
       <p className="mt-3 text-xs text-muted">
         {Math.round(result.features.durationMs)} ms of voice · {result.features.voicedFrames} frames ·{" "}
         {result.features.riseSt >= 0 ? "+" : ""}
-        {result.features.riseSt.toFixed(1)} st start → end
+        {result.features.riseSt.toFixed(1)} st start → end ·{" "}
+        {result.features.rangeSt.toFixed(1)} st range
       </p>
     </section>
   );

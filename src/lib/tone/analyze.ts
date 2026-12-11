@@ -123,6 +123,19 @@ function templateFor(target: ToneNumber): number[] {
   );
 }
 
+/** MPM occasionally jumps a whole octave on a noisy frame; snap it back. */
+function fixOctaveJumps(values: number[]): number[] {
+  const fixed = [...values];
+
+  for (let index = 1; index < fixed.length; index++) {
+    const difference = fixed[index] - fixed[index - 1];
+    if (difference > 7) fixed[index] -= 12;
+    else if (difference < -7) fixed[index] += 12;
+  }
+
+  return fixed;
+}
+
 /** Keep the longest voiced run, tolerating brief dropouts inside a syllable. */
 export function framesToContour(frames: PitchFrame[]): Contour | null {
   if (frames.length === 0) return null;
@@ -143,15 +156,17 @@ export function framesToContour(frames: PitchFrame[]): Contour | null {
       gap = 0;
     } else if (run.length > 0) {
       gap += 1;
-      if (gap > 2) flush();
+      if (gap > 4) flush();
     }
   }
   flush();
 
-  if (best.length < 8) return null;
+  if (best.length < 6) return null;
 
-  const semitones = best.map((index) => toSemitones(frames[index].hz as number));
-  const smoothed = medianFilter(semitones, 5);
+  const semitones = fixOctaveJumps(
+    best.map((index) => toSemitones(frames[index].hz as number)),
+  );
+  const smoothed = medianFilter(semitones, 3);
   const first = frames[best[0]];
   const last = frames[best[best.length - 1]];
 
