@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ToneReference } from "@/components/tone-reference";
 import {
   analyseContour,
   framesToContour,
@@ -49,6 +50,7 @@ export function ToneLab() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<ToneAssessment | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [level, setLevel] = useState(0);
 
   const targetRef = useRef<ToneNumber>(target);
 
@@ -58,48 +60,92 @@ export function ToneLab() {
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const sinkRef = useRef<GainNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const chunksRef = useRef<Float32Array[]>([]);
   const timerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const recordingRef = useRef(false);
 
   const active = TONES.find((item) => item.tone === target) ?? TONES[0];
   const busy = phase === "recording" || phase === "analysing";
 
-  const ensureAudioContext = useCallback((): AudioContext => {
+  function ensureAudioContext(): AudioContext {
     let context = audioContextRef.current;
     if (!context || context.state === "closed") {
       context = new AudioContext();
       audioContextRef.current = context;
     }
     return context;
-  }, []);
+  }
 
-  const finishRecording = useCallback(
-    async (mimeType: string) => {
-      if (timerRef.current != null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-      setPhase("analysing");
+  function cleanupCapture() {
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
 
+    processorRef.current?.disconnect();
+    processorRef.current = null;
+    sourceRef.current?.disconnect();
+    sourceRef.current = null;
+    sinkRef.current?.disconnect();
+    sinkRef.current = null;
+    analyserRef.current?.disconnect();
+    analyserRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setLevel(0);
+  }
+
+  function stopRecording() {
+    if (!recordingRef.current) return;
+    recordingRef.current = false;
+
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    const context = audioContextRef.current;
+    const collected = chunksRef.current;
+    chunksRef.current = [];
+
+    cleanupCapture();
+
+    const total = collected.reduce((sum, chunk) => sum + chunk.length, 0);
+    if (!context || total < context.sampleRate * 0.2) {
+      setError("I could not hear enough voice. Hold the syllable for about half a second and try again.");
+      setPhase("idle");
+      return;
+    }
+
+    const samples = new Float32Array(total);
+    let offset = 0;
+    for (const chunk of collected) {
+      samples.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    setPhase("analysing");
+
+    window.setTimeout(() => {
       try {
-        const blob = new Blob(chunksRef.current, { type: mimeType || "audio/webm" });
-        chunksRef.current = [];
-        const buffer = await blob.arrayBuffer();
-        const context = ensureAudioContext();
-        const audio = await context.decodeAudioData(buffer);
-        const frames = extractPitches(
-          normalizePeak(audio.getChannelData(0)),
-          audio.sampleRate,
-        );
+        const frames = extractPitches(normalizePeak(samples), context.sampleRate);
         const contour = framesToContour(frames);
 
         if (!contour) {
-          setError(
-            "I could not hear a steady pitch. Hold the syllable for about half a second and try again.",
-          );
+          setError("I could not hear a steady pitch. Hold the syllable for about half a second and try again.");
           setPhase("idle");
           return;
         }
@@ -110,11 +156,10 @@ export function ToneLab() {
         setError("That recording could not be analysed. Try again.");
         setPhase("idle");
       }
-    },
-    [ensureAudioContext],
-  );
+    }, 20);
+  }
 
-  const startRecording = useCallback(async () => {
+  async function startRecording() {
     setError(null);
     setResult(null);
 
@@ -131,24 +176,52 @@ export function ToneLab() {
         },
       });
       streamRef.current = stream;
-
-      const recorder = new MediaRecorder(stream);
-      recorderRef.current = recorder;
       chunksRef.current = [];
 
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = () => {
-        void finishRecording(recorder.mimeType);
+      const source = context.createMediaStreamSource(stream);
+      sourceRef.current = source;
+
+      const processor = context.createScriptProcessor(4096, 1, 1);
+      processorRef.current = processor;
+      processor.onaudioprocess = (event) => {
+        const input = event.inputBuffer.getChannelData(0);
+        chunksRef.current.push(new Float32Array(input));
       };
 
-      recorder.start();
+      const sink = context.createGain();
+      sink.gain.value = 0;
+      sinkRef.current = sink;
+
+      source.connect(processor);
+      processor.connect(sink);
+      sink.connect(context.destination);
+
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      analyserRef.current = analyser;
+      source.connect(analyser);
+
+      const meterData = new Float32Array(analyser.fftSize);
+      let lastDraw = 0;
+      const tick = (now: number) => {
+        if (now - lastDraw > 50) {
+          analyser.getFloatTimeDomainData(meterData);
+          let energy = 0;
+          for (let index = 0; index < meterData.length; index++) {
+            energy += meterData[index] * meterData[index];
+          }
+          setLevel(Math.min(1, Math.sqrt(energy / meterData.length) * 8));
+          lastDraw = now;
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+
+      recordingRef.current = true;
       setPhase("recording");
-      timerRef.current = window.setTimeout(() => {
-        if (recorder.state === "recording") recorder.stop();
-      }, MAX_RECORDING_MS);
+      timerRef.current = window.setTimeout(stopRecording, MAX_RECORDING_MS);
     } catch (cause) {
+      cleanupCapture();
       const blocked = cause instanceof DOMException && cause.name === "NotAllowedError";
       setError(
         blocked
@@ -157,18 +230,9 @@ export function ToneLab() {
       );
       setPhase("idle");
     }
-  }, [ensureAudioContext, finishRecording]);
+  }
 
-  const stopRecording = useCallback(() => {
-    if (timerRef.current != null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    const recorder = recorderRef.current;
-    if (recorder && recorder.state === "recording") recorder.stop();
-  }, []);
-
-  const runSyntheticSample = useCallback(() => {
+  function runSyntheticSample() {
     setError(null);
     setResult(null);
     setPhase("analysing");
@@ -186,17 +250,18 @@ export function ToneLab() {
       setResult(analyseContour(contour, targetRef.current));
       setPhase("result");
     }, 20);
-  }, []);
+  }
 
   useEffect(() => {
     return () => {
+      recordingRef.current = false;
       if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+      processorRef.current?.disconnect();
+      sourceRef.current?.disconnect();
+      sinkRef.current?.disconnect();
+      analyserRef.current?.disconnect();
       streamRef.current?.getTracks().forEach((track) => track.stop());
-      const recorder = recorderRef.current;
-      if (recorder) {
-        recorder.onstop = null;
-        if (recorder.state === "recording") recorder.stop();
-      }
       void audioContextRef.current?.close();
     };
   }, []);
@@ -270,16 +335,17 @@ export function ToneLab() {
         })}
       </div>
 
+      <div className="mt-3">
+        <ToneReference />
+      </div>
+
       <div className="panel mt-4 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="font-display text-4xl leading-none text-ink">{active.pinyin}</div>
             <div className="mt-2 text-sm text-ink-soft">{active.hint}</div>
           </div>
-          <div
-            className="font-cjk text-5xl leading-none text-ink/10"
-            aria-hidden="true"
-          >
+          <div className="font-cjk text-5xl leading-none text-ink/10" aria-hidden="true">
             {active.char}
           </div>
         </div>
@@ -296,6 +362,20 @@ export function ToneLab() {
         >
           {recordLabel}
         </button>
+
+        {phase === "recording" ? (
+          <div className="mt-3">
+            <div className="h-1.5 overflow-hidden rounded-full bg-line">
+              <div
+                className="h-full rounded-full bg-cinnabar transition-[width] duration-75"
+                style={{ width: `${Math.round(level * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1 text-[10px] text-muted">
+              Input level — hold the vowel steadily
+            </p>
+          </div>
+        ) : null}
 
         <button
           type="button"
