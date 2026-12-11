@@ -3,6 +3,8 @@ import { getScheduler, type Grade } from "./srs";
 
 export const BATCH_SIZE = 20;
 
+export type LevelFilter = "all" | number;
+
 export interface StudyStats {
   total: number;
   due: number;
@@ -10,25 +12,123 @@ export interface StudyStats {
   reviews: number;
 }
 
-export async function getStudyStats(): Promise<StudyStats> {
+export interface TestQuestion {
+  id: string;
+  simplified: string;
+  pinyin: string;
+  correct: string;
+  options: string[];
+}
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [copy[index], copy[other]] = [copy[other], copy[index]];
+  }
+  return copy;
+}
+
+export async function getStudyStats(level: LevelFilter = "all"): Promise<StudyStats> {
   const db = getDb();
   const now = Date.now();
+
   const [total, due, started, reviews] = await Promise.all([
-    db.cards.count(),
-    db.cards.where("dueMs").belowOrEqual(now).count(),
-    db.cards.where("state").above(0).count(),
+    level === "all"
+      ? db.cards.count()
+      : db.cards.where("level").equals(level).count(),
+    level === "all"
+      ? db.cards.where("dueMs").belowOrEqual(now).count()
+      : db.cards.where("[level+dueMs]").between([level, 0], [level, now]).count(),
+    level === "all"
+      ? db.cards.where("state").above(0).count()
+      : db.cards.where("level").equals(level).and((card) => card.state > 0).count(),
     db.reviews.count(),
   ]);
+
   return { total, due, started, reviews };
 }
 
-export function getDueCards(limit = BATCH_SIZE): Promise<CardRow[]> {
-  return getDb().cards.where("dueMs").belowOrEqual(Date.now()).limit(limit).toArray();
+export async function getDueCards(
+  level: LevelFilter = "all",
+  limit = BATCH_SIZE,
+  shuffle = false,
+): Promise<CardRow[]> {
+  const db = getDb();
+  const now = Date.now();
+  const poolSize = shuffle ? Math.min(limit * 10, 300) : limit;
+
+  const cards =
+    level === "all"
+      ? await db.cards.where("dueMs").belowOrEqual(now).limit(poolSize).toArray()
+      : await db.cards
+          .where("[level+dueMs]")
+          .between([level, 0], [level, now])
+          .limit(poolSize)
+          .toArray();
+
+  return shuffle ? shuffleArray(cards).slice(0, limit) : cards;
 }
 
 /** When nothing is due, pull the cards that are closest to their due date. */
-export function getAheadCards(limit = BATCH_SIZE): Promise<CardRow[]> {
-  return getDb().cards.orderBy("dueMs").limit(limit).toArray();
+export async function getAheadCards(
+  level: LevelFilter = "all",
+  limit = BATCH_SIZE,
+): Promise<CardRow[]> {
+  const db = getDb();
+
+  return level === "all"
+    ? db.cards.orderBy("dueMs").limit(limit).toArray()
+    : db.cards
+        .where("[level+dueMs]")
+        .between([level, 0], [level, Number.MAX_SAFE_INTEGER])
+        .limit(limit)
+        .toArray();
+}
+
+/** A quiz drawn from every card in the level, not just the due queue. */
+export async function getTestQuestions(
+  level: LevelFilter = "all",
+  count = 20,
+): Promise<TestQuestion[]> {
+  const db = getDb();
+  const cards =
+    level === "all"
+      ? await db.cards.toArray()
+      : await db.cards.where("level").equals(level).toArray();
+
+  if (cards.length === 0) return [];
+
+  const picked = shuffleArray(cards).slice(0, Math.min(count, cards.length));
+  const meanings = [
+    ...new Set(
+      cards
+        .map((card) => card.meanings[0])
+        .filter((meaning): meaning is string => Boolean(meaning)),
+    ),
+  ];
+
+  const questions: TestQuestion[] = [];
+
+  for (const card of picked) {
+    const correct = card.meanings[0];
+    if (!correct) continue;
+
+    const distractors = shuffleArray(meanings.filter((meaning) => meaning !== correct)).slice(
+      0,
+      3,
+    );
+
+    questions.push({
+      id: card.id,
+      simplified: card.simplified,
+      pinyin: card.pinyin,
+      correct,
+      options: shuffleArray([correct, ...distractors]),
+    });
+  }
+
+  return questions;
 }
 
 export function formatInterval(from: Date, to: Date): string {

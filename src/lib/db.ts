@@ -49,6 +49,9 @@ class AppDatabase extends Dexie {
       reviews: "++id, cardId, reviewedAt",
       meta: "key",
     });
+    this.version(2).stores({
+      cards: "id, level, dueMs, state, [level+dueMs]",
+    });
   }
 }
 
