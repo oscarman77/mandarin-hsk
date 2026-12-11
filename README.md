@@ -12,6 +12,8 @@ working pieces: an FSRS review session and an on-device tone lab.
 - **`/tone`** — record one syllable, see its pitch contour against the ideal tone, and get
   specific spoken-style feedback ("Tone 3 falls low in the middle before rising").
   A synthetic sample runs the whole analyser without a microphone.
+- **`/characters`** — 600 HSK 1–2 characters with pinyin and meanings, grouped by level and
+  ordered by how often each reading appears in the vocabulary.
 
 No backend, no accounts, no uploads. Deploys as a static/SSR app on Vercel or Cloudflare
 Pages.
@@ -68,7 +70,9 @@ Google Fonts at runtime and falls back to Songti/SimSun when offline.
    to three, and normalises the schema,
 3. aligns each sentence's tokens to character offsets, then links every word to up to two
    sentences that use it as a real token (or reduplication, e.g. 爸 → 爸爸),
-4. validates counts, ids, duplicates and example coverage, and writes the bundle.
+4. validates counts, ids, duplicates and example coverage, and writes the bundle;
+5. builds `src/content/characters.json` from the official character list, with readings and
+   glosses from CC-CEDICT, ordered by their frequency in the vocabulary.
 
 Source: [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary)
 at commit `7ac65bf`, which is MIT licensed and derives definitions from CC-CEDICT. The
@@ -108,6 +112,7 @@ src/app/          routes (/ , /study, /tone)
 src/components/   study session and tone lab client components
 src/lib/          Dexie schema, seeding, FSRS wrappers, study queries
 src/lib/tone/     pitch tracking, contour features, scoring and feedback
+src/content/      generated character index
 public/data/      generated HSK 3.0 vocabulary bundle
 scripts/          content pipeline and regression checks
 ```
@@ -115,7 +120,7 @@ scripts/          content pipeline and regression checks
 ## Status
 
 Working: seeding, review queue, FSRS scheduling, review log, example sentences, tone
-assessment.
+assessment, character index.
 
 Not built yet: JSON export/import of progress, sentence audio, browsing/search, linking a
 word to a tone drill, and lessons. The tone thresholds are tuned on synthetic signals and

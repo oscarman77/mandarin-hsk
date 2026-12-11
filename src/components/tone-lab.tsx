@@ -219,7 +219,15 @@ export function ToneLab() {
         <Link href="/" className="text-sm text-ink-soft transition-colors hover:text-cinnabar">
           ← Mandarin HSK
         </Link>
-        <span className="eyebrow text-[10px]">tone lab</span>
+        <div className="flex items-center gap-4">
+          <Link
+            href="/characters"
+            className="text-sm text-ink-soft transition-colors hover:text-cinnabar"
+          >
+            Characters
+          </Link>
+          <span className="eyebrow text-[10px]">tone lab</span>
+        </div>
       </div>
 
       <div className="mt-8 flex items-end justify-between gap-4">

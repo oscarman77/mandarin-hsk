@@ -38,6 +38,14 @@ the HSK website data compiled in
 Regenerate with `npm run build:content`; source files are cached in `.cache/`
 (gitignored).
 
+## Character index
+
+`src/content/characters.json` is generated from the official HSK 3.0 character list in
+[ivankra/hsk30](https://github.com/ivankra/hsk30) at commit
+`4ff9e3915ce87baaecd7ebe263085573a4ea3192` (MIT). Pinyin and English glosses come from
+[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), which is licensed
+**CC BY-SA 4.0**; the generated character file inherits that data licence.
+
 ## Pitch detection
 
 Tone analysis uses [pitchy](https://github.com/ianprime0509/pitchy) (MIT), which

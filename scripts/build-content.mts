@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 
+import type { CharacterEntry, CharacterFile } from "../src/lib/characters";
 import type { ExampleSentence, VocabFile, VocabWord } from "../src/lib/vocab";
 
 const REPO = "drkameleon/complete-hsk-vocabulary";
@@ -22,7 +24,13 @@ const OFFICIAL_URL = `https://raw.githubusercontent.com/${OFFICIAL_REPO}/${OFFIC
 const CACHE_DIR = path.join(process.cwd(), ".cache", "hsk");
 const SENTENCE_CACHE = path.join(process.cwd(), ".cache", "hsk-sentences", "sentences.json");
 const OFFICIAL_CACHE = path.join(CACHE_DIR, "hsk30-official.csv");
+const CHARS_CACHE = path.join(CACHE_DIR, "hsk30-chars.csv");
+const CEDICT_CACHE = path.join(process.cwd(), ".cache", "cedict_1_0_ts_utf-8_mdbg.txt.gz");
 const OUTPUT = path.join(process.cwd(), "public", "data", "hsk.json");
+const CHARACTERS_OUTPUT = path.join(process.cwd(), "src", "content", "characters.json");
+
+const CHARS_URL = `https://raw.githubusercontent.com/${OFFICIAL_REPO}/${OFFICIAL_COMMIT}/hsk30-chars.csv`;
+const CEDICT_URL = "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz";
 
 const LEVELS = [1, 2] as const;
 
@@ -203,6 +211,300 @@ async function loadOfficialRows(): Promise<OfficialRow[]> {
   }
 
   return rows;
+}
+
+interface CharRow {
+  char: string;
+  level: number;
+  traditional: string;
+  frequency: number;
+}
+
+interface CedictEntry {
+  traditional: string;
+  simplified: string;
+  numeric: string;
+  defs: string[];
+}
+
+async function loadCharRows(): Promise<CharRow[]> {
+  if (!existsSync(CHARS_CACHE)) {
+    console.log("downloading character list…");
+    const response = await fetch(CHARS_URL);
+    if (!response.ok) {
+      throw new Error(`Character list download failed: ${response.status} ${response.statusText}`);
+    }
+    await writeFile(CHARS_CACHE, await response.text(), "utf8");
+  }
+
+  const table = parseCsv(await readFile(CHARS_CACHE, "utf8"));
+  if (table.length === 0) return [];
+
+  const header = table[0];
+  const column = (name: string) => header.indexOf(name);
+  const charAt = column("Hanzi");
+  const levelAt = column("Level");
+  const traditionalAt = column("Traditional");
+  const frequencyAt = column("Freq");
+
+  const rows: CharRow[] = [];
+  for (const cells of table.slice(1)) {
+    const level = Number(cells[levelAt]);
+    if (level !== 1 && level !== 2) continue;
+
+    const char = (cells[charAt] ?? "").trim();
+    if (!char) continue;
+
+    const traditional = (cells[traditionalAt] ?? "").split("/")[0].trim() || char;
+    rows.push({
+      char,
+      level,
+      traditional,
+      frequency: Number(cells[frequencyAt]) || 0,
+    });
+  }
+
+  return rows;
+}
+
+async function loadCedict(): Promise<Map<string, CedictEntry[]>> {
+  if (!existsSync(CEDICT_CACHE)) {
+    console.log("downloading CC-CEDICT…");
+    const response = await fetch(CEDICT_URL);
+    if (!response.ok) {
+      throw new Error(`CC-CEDICT download failed: ${response.status} ${response.statusText}`);
+    }
+    await writeFile(CEDICT_CACHE, Buffer.from(await response.arrayBuffer()));
+  }
+
+  const text = gunzipSync(await readFile(CEDICT_CACHE)).toString("utf8");
+  const map = new Map<string, CedictEntry[]>();
+
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    const match = line.match(/^(\S+) (\S+) \[([^\]]+)\] \/(.*)\/$/);
+    if (!match) continue;
+
+    const [, traditional, simplified, numeric, body] = match;
+    if ([...simplified].length !== 1) continue;
+
+    const defs = body.split("/").map((def) => def.trim()).filter(Boolean);
+    if (defs.length === 0) continue;
+
+    const list = map.get(simplified) ?? [];
+    list.push({ traditional, simplified, numeric, defs });
+    map.set(simplified, list);
+  }
+
+  return map;
+}
+
+const TONE_MARKS: Record<string, string[]> = {
+  a: ["ā", "á", "ǎ", "à"],
+  e: ["ē", "é", "ě", "è"],
+  i: ["ī", "í", "ǐ", "ì"],
+  o: ["ō", "ó", "ǒ", "ò"],
+  u: ["ū", "ú", "ǔ", "ù"],
+  ü: ["ǖ", "ǘ", "ǚ", "ǜ"],
+};
+
+function numericToPinyin(numeric: string): string {
+  const raw = numeric.trim().replace(/u:/g, "ü").replace(/v/g, "ü");
+  const match = raw.match(/^([A-Za-zü]+)([1-5])$/);
+  if (!match) return raw;
+
+  const letters = match[1];
+  const tone = Number(match[2]);
+  if (tone === 5) return letters;
+
+  const lower = letters.toLowerCase();
+  let index = -1;
+
+  if (lower.includes("a")) index = lower.indexOf("a");
+  else if (lower.includes("o")) index = lower.indexOf("o");
+  else if (lower.includes("e")) index = lower.indexOf("e");
+  else if (lower.includes("iu")) index = lower.indexOf("iu") + 1;
+  else if (lower.includes("ui")) index = lower.indexOf("ui") + 1;
+  else {
+    for (const vowel of ["ü", "i", "u"]) {
+      const at = lower.lastIndexOf(vowel);
+      if (at > index) index = at;
+    }
+  }
+
+  if (index < 0) return letters;
+  const marks = TONE_MARKS[lower[index]];
+  if (!marks) return letters;
+
+  return letters.slice(0, index) + marks[tone - 1] + letters.slice(index + 1);
+}
+
+const CHARACTER_NOISE =
+  /^(surname|variant of|archaic|old variant|used in|place name|abbr\. for|see also|\(archaic\)|\(dialect\))/i;
+
+function scoreCedictEntry(
+  entry: CedictEntry,
+  usage: Map<string, number> | undefined,
+): number {
+  if (entry.defs.length === 0) return -1;
+  if (entry.numeric === "r5") return -1;
+  if (entry.defs.every((def) => CHARACTER_NOISE.test(def))) return -1;
+  if (/^[A-Z]/.test(entry.numeric)) return -1;
+
+  let score = (usage?.get(entry.numeric) ?? 0) * 10 + Math.min(entry.defs.length, 5);
+  if (entry.defs.some((def) => def.startsWith("(bound form)"))) score -= 1;
+  return score;
+}
+
+const SKIP_DEFINITION =
+  /^\((?:slang|vulgar|derog|math|comput|internet|Tw|Taiwan)\b/i;
+
+function shortenGloss(value: string): string {
+  if (value.length <= 48) return value;
+
+  let cut = -1;
+  for (const separator of ["; ", ", ", ": ", " or ", " ("]) {
+    cut = Math.max(cut, value.lastIndexOf(separator, 46));
+  }
+
+  if (cut > 10) return value.slice(0, cut).trim();
+  return `${value.slice(0, 46).trimEnd()}…`;
+}
+
+function cleanCharacterMeaning(defs: string[]): string {
+  const parts: string[] = [];
+
+  for (const raw of defs) {
+    if (parts.length >= 2) break;
+    if (parts.length > 0 && SKIP_DEFINITION.test(raw)) continue;
+
+    const value = raw
+      .replace(/^\((?:bound form|literary|coll\.|dialect|archaic)\)\s*/i, "")
+      .replace(/\[[^\]]*\]/g, "")
+      .replace(/"/g, "");
+    const clauses = value
+      .split(";")
+      .map((clause) =>
+        clause
+          .replace(/\s*\((?:Taiwan pr\.|Tw|math\.|slang|vulgar)[^)]*\)/gi, "")
+          .trim(),
+      )
+      .filter(Boolean);
+
+    for (const clause of clauses) {
+      if (parts.length > 0 && clause.startsWith("(")) continue;
+      const gloss = shortenGloss(clause);
+      if (!gloss) continue;
+      parts.push(gloss);
+      if (parts.length === 2) break;
+    }
+
+    // A complete parenthetical like "(completed action marker)" is enough.
+    if (parts.length === 1 && /^\(.*\)$/.test(parts[0])) break;
+  }
+
+  return parts.join("; ");
+}
+
+async function buildCharacters(words: VocabWord[]): Promise<void> {
+  const rows = await loadCharRows();
+  const cedict = await loadCedict();
+
+  const usage = new Map<string, Map<string, number>>();
+  const addUsage = (char: string, syllable: string) => {
+    let syllables = usage.get(char);
+    if (!syllables) {
+      syllables = new Map();
+      usage.set(char, syllables);
+    }
+    syllables.set(syllable, (syllables.get(syllable) ?? 0) + 1);
+  };
+
+  for (const word of words) {
+    const syllables = word.numeric.split(/\s+/).filter(Boolean);
+    const chars = [...word.simplified];
+
+    if (syllables.length === chars.length) {
+      chars.forEach((char, index) => addUsage(char, syllables[index]));
+    } else {
+      chars.forEach((char) => syllables.forEach((syllable) => addUsage(char, syllable)));
+    }
+  }
+
+  const characters: CharacterEntry[] = [];
+  const counts: Record<string, number> = {};
+  const missing: string[] = [];
+
+  for (const row of rows) {
+    const candidates = (cedict.get(row.char) ?? [])
+      .map((entry) => ({ entry, score: scoreCedictEntry(entry, usage.get(row.char)) }))
+      .filter((item) => item.score >= 0)
+      .sort((a, b) => b.score - a.score || a.entry.numeric.localeCompare(b.entry.numeric));
+
+    const readings: CharacterEntry["readings"] = [];
+    const seen = new Set<string>();
+
+    for (const { entry } of candidates) {
+      if (seen.has(entry.numeric)) continue;
+      seen.add(entry.numeric);
+
+      const meaning = cleanCharacterMeaning(entry.defs);
+      if (!meaning) continue;
+
+      readings.push({
+        numeric: entry.numeric,
+        pinyin: numericToPinyin(entry.numeric),
+        meaning,
+      });
+      if (readings.length === 3) break;
+    }
+
+    if (readings.length === 0) {
+      missing.push(row.char);
+      continue;
+    }
+
+    characters.push({
+      char: row.char,
+      traditional: row.traditional !== row.char ? row.traditional : null,
+      level: row.level,
+      frequency: row.frequency,
+      readings,
+    });
+    counts[String(row.level)] = (counts[String(row.level)] ?? 0) + 1;
+  }
+
+  if (missing.length > 0) {
+    console.warn(`characters without readings: ${missing.join(" ")}`);
+  }
+  if (characters.length < 580) {
+    throw new Error(`Character coverage too low: ${characters.length}/${rows.length}`);
+  }
+
+  const file: CharacterFile = {
+    version: "hsk30-chars-2021",
+    source: {
+      repo: OFFICIAL_REPO,
+      commit: OFFICIAL_COMMIT,
+      license: OFFICIAL_LICENSE,
+      url: `https://github.com/${OFFICIAL_REPO}`,
+    },
+    dictionary: {
+      name: "CC-CEDICT",
+      license: "CC BY-SA 4.0",
+      url: "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+    },
+    counts,
+    characters,
+  };
+
+  await mkdir(path.dirname(CHARACTERS_OUTPUT), { recursive: true });
+  await writeFile(CHARACTERS_OUTPUT, JSON.stringify(file), "utf8");
+  console.log(
+    `characters: ${characters.length} (${counts["1"] ?? 0} level 1, ${counts["2"] ?? 0} level 2)`,
+  );
 }
 
 function isVariantForm(form: SourceForm): boolean {
@@ -530,6 +832,8 @@ async function main() {
   if (coverage < 0.95) {
     throw new Error(`Example coverage too low: ${(coverage * 100).toFixed(1)}%`);
   }
+
+  await buildCharacters(words);
 
   const file: VocabFile = {
     version: "hsk30-2021",

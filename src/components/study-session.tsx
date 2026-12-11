@@ -194,12 +194,20 @@ export function StudySession() {
         >
           ← Mandarin HSK
         </Link>
-        <Link
-          href="/tone"
-          className="text-sm text-ink-soft transition-colors hover:text-cinnabar"
-        >
-          Tone lab →
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            href="/characters"
+            className="text-sm text-ink-soft transition-colors hover:text-cinnabar"
+          >
+            Characters
+          </Link>
+          <Link
+            href="/tone"
+            className="text-sm text-ink-soft transition-colors hover:text-cinnabar"
+          >
+            Tone lab →
+          </Link>
+        </div>
       </div>
 
       <div className="mt-8 flex items-end justify-between gap-4">

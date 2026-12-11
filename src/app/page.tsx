@@ -38,6 +38,13 @@ export default function Home() {
         >
           Tone lab
         </Link>
+        <Link
+          href="/characters"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white/45 px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-white/70"
+        >
+          Characters
+          <span className="font-cjk text-base leading-none">汉字</span>
+        </Link>
       </div>
 
       <div className="mt-16 flex items-center gap-4">
